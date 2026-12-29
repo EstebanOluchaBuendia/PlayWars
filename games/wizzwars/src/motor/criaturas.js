@@ -49,7 +49,7 @@ export function planCriatura(c, k) {
 
 function planMarcha(c, k) {
   const { s, cat } = c;
-  const entradas = cat.mapa.pasos.filter(p => p.y === 16).map(p => ({ x: p.x, y: 17 }));
+  const entradas = cat.mapa.pasos.filter(p => p.entrada).map(p => ({ ...p.dentro }));
   const elegirEntrada = ({ dist }) => entradas
     .map(e => ({ ...e, d: dist.get(cat.mapa.clave(e.x, e.y)) }))
     .filter(e => e.d !== undefined)

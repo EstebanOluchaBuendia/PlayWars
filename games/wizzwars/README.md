@@ -58,6 +58,22 @@ Cómo se reparte el espacio:
 - **Desde 700 px:** las manos van a los lados del tablero.
 - **Desde 1200 px:** todo cabe en una pantalla, con la información de la partida bajo los hechizos.
 
+## Cambiar el mapa
+
+El castillo se dibuja en `data/mapa.json` y el código no hay que tocarlo.
+
+- **`filas`:** el dibujo, una línea de texto por fila. `#` es muro o seto, `.` suelo, `F` mueble y `D` paso entre salas.
+- **Salas:** cada grupo de suelo y muebles unidos por los lados es una sala, y cada sala es un sector.
+- **`centros`:** una casilla de suelo libre (`.`) por sector, en orden del 1 al 16. Ese centro dice qué sector es cada sala y es donde se usa su actividad. Los sectores 1 a 8 son el exterior (1 y 2, el bosque) y los 9 a 16, el castillo.
+- **`fichas`:** una por cada `F`, con su `id`, `x`, `y`, el sector en `sala` y el `tipo` (estantería, armario, cofre o cofre cerrado).
+- **`pasos`:** uno por cada `D`, con `x`, `y` y `tipo` (camino, abierta, cerrada, secreta, agrietado o nocturna). Cada paso tiene que unir exactamente dos salas.
+
+Las entradas al castillo son los pasos que unen un sector exterior con uno del castillo. Las criaturas en marcha y las arañas de la invasión van hacia ellas.
+
+Al cargar se comprueba todo lo anterior. Si algo no cuadra, el juego avisa con un mensaje que dice qué casilla falla, por ejemplo «La ficha P12 no está sobre un mueble». Después de cambiar el mapa, ejecuta `npm test`: las pruebas buscan sus casillas en el propio mapa, así que siguen valiendo.
+
+Las partidas guardadas llevan una huella del mapa. Si el mapa cambia, las partidas anteriores ya no se cargan, porque sus piezas estarían en otro sitio.
+
 ## Guardado
 
 - **Guardado automático.** La partida se guarda tras cada acción en `localStorage` con la clave `playwars.wizzwars.auto`. Cerrar la página o cambiar de pestaña en PLAY WARS no la pierde, y la portada ofrece «Continuar partida».
@@ -84,10 +100,10 @@ cd games/wizzwars
 npm test        # o: node --test
 ```
 
-Necesita Node 20 o superior, y el juego no tiene ninguna dependencia. Hay 35 pruebas:
+Necesita Node 20 o superior, y el juego no tiene ninguna dependencia. Hay 36 pruebas:
 
 - Los 25 casos del capítulo 9 (`tests/capitulo9.test.js`).
-- 10 pruebas generales (`tests/motor.test.js`): cobertura de catálogos, economía de fichas, visión, semillas, acciones rechazadas, importación de partidas dañadas, movimiento y partidas completas de 1, 3 y 6 estudiantes en las cuatro aventuras.
+- 11 pruebas generales (`tests/motor.test.js`): cobertura de catálogos, forma del mapa, economía de fichas, visión, semillas, acciones rechazadas, importación de partidas dañadas, movimiento y partidas completas de 1, 3 y 6 estudiantes en las cuatro aventuras.
 
 Los 25 casos del capítulo 9 están comprobados en el motor. La interfaz no tiene pruebas automáticas: se ha revisado en Node que cada acción que ofrece al tocar una casilla o una carta es válida para el motor, pero falta probarla a mano en móvil y escritorio.
 
@@ -96,7 +112,7 @@ Los 25 casos del capítulo 9 están comprobados en el motor. La interfaz no tien
 Son interpretaciones del diseño, no reglas nuevas. Si alguna no es la que queríais, se cambia en el motor.
 
 1. **Robos múltiples.** Cuando se roban varias cartas a la vez, se roban todas y después se elige qué conservar si no caben.
-2. **Despliegue de arañas.** Quien ya está fuera, en las filas 9 a 15, se queda donde está en lugar de elegir casilla.
+2. **Despliegue de arañas.** Quien ya está fuera, en un sector exterior que linda con el castillo (las filas 9 a 15 del diseño original), se queda donde está en lugar de elegir casilla.
 3. **Arañas sueltas.** Las que no caben en su sector de salida se reparten entre los sectores 1 y 2.
 4. **Niebla.** El acontecimiento que resta alcance se aplica también al ataque de las criaturas.
 5. **Reacciones.** Protego solo se puede usar ante el ataque de una criatura, que es el único daño que llega fuera del turno.

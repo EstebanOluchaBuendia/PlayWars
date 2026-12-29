@@ -3,7 +3,7 @@
 
 import { fallo, registrar, emitir, jugadorPorId, criaturaPorId, efectoActivo } from './nucleo.js';
 import {
-  manhattan, sectorDe, esExterior, rutaEstudiante, puntoEn, indicePaso, sectorDeActividad, tipoCelda, suelo, hayPiezaEn
+  manhattan, sectorDe, esExterior, esCastillo, rutaEstudiante, puntoEn, indicePaso, sectorDeActividad, tipoCelda, suelo, hayPiezaEn
 } from './mapa.js';
 import { defCarta, quitarCarta, conoceHechizo, recibirCarta } from './cartas.js';
 import { curar, recuperarMagia, robarCriatura, anotarEntrada, danarEstudiante, ponerCriatura } from './combate.js';
@@ -55,7 +55,8 @@ function mover(c, a) {
     j.x = p.x;
     j.y = p.y;
     if (tipoCelda(cat, p.x, p.y) === 'D') emitir(c, { tipo: 'cruzarPaso', jugador: j.id, x: p.x, y: p.y });
-    if (previo.y === 16 && p.y === 17 && previo.x === p.x) emitir(c, { tipo: 'entrarCastillo', jugador: j.id });
+    const pasoPrevio = cat.mapa.pasoPorCelda.get(cat.mapa.clave(previo.x, previo.y));
+    if (pasoPrevio !== undefined && cat.mapa.pasos[pasoPrevio].entrada && esCastillo(sectorDe(cat, p.x, p.y))) emitir(c, { tipo: 'entrarCastillo', jugador: j.id });
     const sector = sectorDe(cat, p.x, p.y);
     if (sector && sector !== sectorActual) { anotarEntrada(c, j, sector); sectorActual = sector; }
     previo = p;

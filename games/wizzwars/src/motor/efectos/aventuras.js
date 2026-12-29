@@ -3,7 +3,7 @@
 
 import { registrar, terminar, azarEntero } from '../nucleo.js';
 import { barajar, elegir } from '../azar.js';
-import { sectorDe, esExterior, centroDe, sueloLibreCercano, alcanzables, hayPiezaEn } from '../mapa.js';
+import { sectorDe, esCastillo, centroDe, sueloLibreCercano, alcanzables, hayPiezaEn } from '../mapa.js';
 import { aparecerReserva, anotarEntrada } from '../combate.js';
 
 const quedan = (s, marca) =>
@@ -91,13 +91,14 @@ const aranas = {
     const m = s.mision;
     if (m.desplegada || s.dia !== cat.config.diaInvasion || s.fase !== 0) return;
     registrar(c, '🕷️ ¡Las arañas salen del bosque! Todo el mundo a los terrenos', 'mision');
-    // Reunir fuera: quien ya esté en las filas exteriores 9–15 se queda; el resto va a los terrenos.
-    // Es movimiento de preparación: no puntúa.
+    // Reunir fuera: quien ya esté en un sector exterior junto al castillo (las filas 9–15 del diseño)
+    // se queda; el resto va a los terrenos. Es movimiento de preparación: no puntúa.
     const terrenos = centroDe(cat, cat.config.terrenos);
+    const junto = new Set(cat.mapa.pasos.filter(p => p.entrada).map(p => p.une[0]));
+    const fuera = (x, y) => junto.has(sectorDe(cat, x, y));
     for (const j of s.jugadores.filter(x => x.activo)) {
-      const sector = sectorDe(cat, j.x, j.y);
-      if (esExterior(sector) && j.y >= 9 && j.y <= 15) continue;
-      const pos = sueloLibreCercano(s, cat, terrenos.x, terrenos.y, p => p.y >= 9 && p.y <= 15);
+      if (fuera(j.x, j.y)) continue;
+      const pos = sueloLibreCercano(s, cat, terrenos.x, terrenos.y, p => fuera(p.x, p.y));
       if (pos) { j.x = pos.x; j.y = pos.y; if (!j.visitados.includes(cat.config.terrenos)) j.visitados.push(cat.config.terrenos); }
     }
     for (let i = 0; i < m.oleada; i++) aparecerReserva(c, 'CRI02', i % 2 === 0 ? 1 : 2, 'invasion');
@@ -106,7 +107,7 @@ const aranas = {
   },
   escuchar(c, h) {
     if (h.tipo === 'derrotar' && h.marca === 'invasion') this.comprobar(c);
-    if ((h.tipo === 'mueveCriatura' || h.tipo === 'empuje') && h.marca === 'invasion' && h.y >= 17) {
+    if ((h.tipo === 'mueveCriatura' || h.tipo === 'empuje') && h.marca === 'invasion' && esCastillo(sectorDe(c.cat, h.x, h.y))) {
       terminar(c, false, 'Una araña de la invasión ha entrado en el castillo.');
     }
   },
@@ -191,7 +192,7 @@ const castillo = {
     const antes = alcanzables(s, cat, torre);
     const candidatos = cat.mapa.pasos
       .map((p, i) => ({ p, i }))
-      .filter(({ p, i }) => p.tipo === 'abierta' && p.y > 16 && !s.pasos[i].maldito && !hayPiezaEn(s, p.x, p.y));
+      .filter(({ p, i }) => p.tipo === 'abierta' && esCastillo(p.une[0]) && !s.pasos[i].maldito && !hayPiezaEn(s, p.x, p.y));
     for (const { p, i } of elegir(s.rng, candidatos, candidatos.length)) {
       s.pasos[i].maldito = true;
       const despues = alcanzables(s, cat, torre);

@@ -21,6 +21,7 @@ export function estadoVacio(cat, opciones) {
   const semilla = String(opciones.semilla ?? 'wizzwars');
   const s = {
     version: VERSION,
+    mapa: cat.mapa.huella,
     semilla,
     rng: sembrar(semilla),
     dia: 1, fase: 0, ronda: 0,
@@ -128,6 +129,7 @@ export function validarEstado(cat, s) {
   const err = m => { errores.push(m); };
   if (!s || typeof s !== 'object') return ['No es una partida'];
   if (s.version !== VERSION) err(`Versión ${s.version} no compatible (se esperaba ${VERSION})`);
+  if (s.mapa !== cat.mapa.huella) err('La partida es de otro mapa del castillo');
   const claves = ['semilla', 'rng', 'dia', 'fase', 'ronda', 'subfase', 'jugadores', 'criaturas', 'pasos', 'puntos', 'fichas', 'cartas',
     'mazoMagia', 'descarteMagia', 'perdidas', 'mazoCriaturas', 'descarteCriaturas', 'mazoEventos', 'descarteEventos',
     'mision', 'efectos', 'cola', 'registro', 'estadisticas', 'tiposCriatura', 'fichasRetiradas', 'conocidas', 'aplazadas'];

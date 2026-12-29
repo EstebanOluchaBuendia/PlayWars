@@ -12,11 +12,11 @@ export function tipoCelda(cat, x, y) {
 }
 
 // Sector (1–16) de una casilla, o 0 si está en un muro o un paso entre sectores.
+// Lo calcula el catálogo a partir de las salas del mapa.
 export function sectorDe(cat, x, y) {
-  const { ancho, alto } = cat.mapa;
-  if (x <= 0 || y <= 0 || x >= ancho - 1 || y >= alto - 1) return 0;
-  if (x % 8 === 0 || y % 8 === 0) return 0;
-  return Math.floor(y / 8) * 4 + Math.floor(x / 8) + 1;
+  const { ancho, alto, sectorPorCelda } = cat.mapa;
+  if (x < 0 || y < 0 || x >= ancho || y >= alto) return 0;
+  return sectorPorCelda[y * ancho + x];
 }
 
 export const esExterior = sector => sector >= 1 && sector <= 8;

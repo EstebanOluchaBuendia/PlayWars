@@ -205,7 +205,7 @@ export function crearTablero(lienzo, { cat, consultas, colorCasa, alTocar }) {
   function dibujarPasos() {
     cat.mapa.pasos.forEach((p, i) => {
       const e = estado.pasos[i];
-      const vertical = p.x % 8 === 0; // paso en un muro vertical: se cruza en horizontal
+      const vertical = p.cruce === 'horizontal'; // paso en un muro vertical: se cruza en horizontal
       const abierto = consultas.pasoAbierto(estado, i);
       if (p.tipo === 'secreta' && !e.revelado) {
         copiarTextura(p.x, p.y - 1, p.x, p.y);
@@ -285,9 +285,9 @@ export function crearTablero(lienzo, { cat, consultas, colorCasa, alTocar }) {
 
   function dibujarNombres() {
     if (cam.e < 18) return;
-    cat.mapa.centros.forEach(([x, y], i) => {
+    cat.mapa.etiquetas.forEach(([x, y], i) => {
       const nombre = cat.lugarPorSector[i + 1].lugar;
-      const [sx, sy] = celda(x - 3, y - 3);
+      const [sx, sy] = celda(x, y);
       ctx.font = `bold ${Math.round(Math.min(14, cam.e * 0.42))}px Georgia, serif`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';

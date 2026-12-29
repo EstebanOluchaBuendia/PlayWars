@@ -96,7 +96,7 @@ export function texturaPlano(cat, sectorDe) {
     for (let x = 0; x < ancho; x++) {
       const t = filas[y][x];
       const bx = x * LADO, by = y * LADO;
-      const castillo = y >= 16;
+      const castillo = cat.mapa.castilloPorCelda[y * ancho + x] === 1;
       if (t === '#') {
         for (let j = 0; j < LADO; j++) for (let i = 0; i < LADO; i++) {
           if (castillo) {

@@ -100,7 +100,7 @@ export function infoCelda(ui, s, x, y) {
     if (p.tipo === 'nocturna') lineas.push(abierto ? '🌙 Abierta (noche y medianoche)' : '🌙 Solo se abre en noche y medianoche');
     if (p.tipo === 'secreta' && e.revelado) lineas.push('🕯️ Revelado');
     if (e.maldito) lineas.push('🕯️ Borrado por la maldición hasta el amanecer');
-    if (p.y === 16) lineas.push('🏰 Entrada al castillo');
+    if (p.entrada) lineas.push('🏰 Entrada al castillo');
   }
   if (iCentro >= 0) {
     const lugar = cat.lugarPorSector[iCentro + 1];
@@ -108,7 +108,7 @@ export function infoCelda(ui, s, x, y) {
     lineas.push('🏛️ ' + lugar.actividad);
     if (j && (s.actividadesHoy[j.id] || []).includes(iCentro + 1)) lineas.push(`Ya la ha usado ${j.nombre} hoy`);
   }
-  if (!estudiante && !criatura && !punto && iPaso === undefined && iCentro < 0 && t === '#') lineas.push(y <= 16 && y !== 16 ? 'Seto' : 'Muro');
+  if (!estudiante && !criatura && !punto && iPaso === undefined && iCentro < 0 && t === '#') lineas.push(cat.mapa.castilloPorCelda[cat.mapa.clave(x, y)] ? 'Muro' : 'Seto');
 
   if (!enTurno) return { titulo, lineas, acciones, plan };
 

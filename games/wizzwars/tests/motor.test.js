@@ -1,7 +1,7 @@
 // Pruebas generales del motor: cobertura de catálogos, visión, determinismo e importación.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { motor, cat, partida, hacer, con, jugadores } from './ayuda.js';
+import { motor, cat, partida, hacer, con, jugadores, libre, sector, casillas, junto, enLinea, ladosPaso, centro } from './ayuda.js';
 import { hayVision } from '../src/motor/mapa.js';
 
 test('Cada identificador de los catálogos tiene su manejador', () => {
@@ -17,13 +17,16 @@ test('Economía de exploración: 64 fichas que suman 64 robos', () => {
 test('Visión: muebles y muros tapan; una esquina con un solo flanco sólido no', () => {
   const s = partida();
   // Mismo sector, sin obstáculos
-  assert.equal(hayVision(s, cat, { x: 1, y: 1 }, { x: 5, y: 1 }), true);
-  // El mueble de (2,2) tapa la diagonal exacta de (1,1) a (3,3)? Pasa por la casilla (2,2)
-  assert.equal(hayVision(s, cat, { x: 1, y: 1 }, { x: 3, y: 3 }), false);
+  const linea = enLinea(5);
+  assert.equal(hayVision(s, cat, linea[0], linea[4]), true);
+  // Un mueble tapa la diagonal exacta que pasa por su casilla
+  const m = cat.mapa.puntos.find(q => libre(q.x - 1, q.y - 1) && libre(q.x + 1, q.y + 1));
+  assert.equal(hayVision(s, cat, { x: m.x - 1, y: m.y - 1 }, { x: m.x + 1, y: m.y + 1 }), false);
   // Se puede apuntar al propio mueble
-  assert.equal(hayVision(s, cat, { x: 1, y: 2 }, { x: 2, y: 2 }), true);
-  // El muro entre sectores tapa
-  assert.equal(hayVision(s, cat, { x: 7, y: 2 }, { x: 9, y: 2 }), false);
+  assert.equal(hayVision(s, cat, junto(m.id), m), true);
+  // Un muro de una casilla entre dos sectores tapa
+  const muro = casillas((x, y) => cat.mapa.filas[y][x + 1] === '#' && libre(x + 2, y) && sector(x, y) !== sector(x + 2, y))[0];
+  assert.equal(hayVision(s, cat, muro, { x: muro.x + 2, y: muro.y }), false);
 });
 
 test('La misma semilla prepara la misma partida', () => {
@@ -56,37 +59,40 @@ test('La importación rechaza partidas corruptas', () => {
 });
 
 test('Movimiento: atraviesa compañeros pero no puede terminar sobre ellos ni cruzar criaturas', () => {
+  const fila = enLinea(4);
   let s = con(partida({ n: 2 }), s => {
     s.criaturas = [];
-    s.jugadores[0].x = 1; s.jugadores[0].y = 17;
-    s.jugadores[1].x = 2; s.jugadores[1].y = 17;
+    Object.assign(s.jugadores[0], fila[0]);
+    Object.assign(s.jugadores[1], fila[1]);
     s.turno.movimiento = 6;
   });
-  assert.ok(motor.aplicar(s, { tipo: 'mover', x: 2, y: 17 }).error);
-  s = hacer(s, { tipo: 'mover', x: 3, y: 17 });
+  assert.ok(motor.aplicar(s, { tipo: 'mover', ...fila[1] }).error);
+  s = hacer(s, { tipo: 'mover', ...fila[2] });
   assert.equal(s.turno.movimiento, 4);
   const conCriatura = con(s, x => {
-    x.criaturas.push({ id: 'T1', tipo: 'CRI07', x: 4, y: 17, vida: 6, orden: 99, pierde: false, marca: null, reserva: true });
+    x.criaturas.push({ id: 'T1', tipo: 'CRI07', ...fila[3], vida: 6, orden: 99, pierde: false, marca: null, reserva: true });
   });
-  assert.match(motor.aplicar(conCriatura, { tipo: 'mover', x: 4, y: 17 }).error, /criatura/);
+  assert.match(motor.aplicar(conCriatura, { tipo: 'mover', ...fila[3] }).error, /criatura/);
 });
 
 test('El paso secreto se revela con una interacción adyacente y se puede cruzar', () => {
+  const secreto = cat.mapa.pasos.find(p => p.tipo === 'secreta');
+  const [a, b] = ladosPaso(secreto);
   let s = con(partida(), s => {
     s.criaturas = [];
-    s.jugadores[0].x = 15; s.jugadores[0].y = 4;
+    Object.assign(s.jugadores[0], a);
     s.turno.movimiento = 5;
   });
-  assert.ok(motor.aplicar(s, { tipo: 'mover', x: 17, y: 4 }).error);
-  s = hacer(s, { tipo: 'revelarPaso', x: 16, y: 4 });
-  s = hacer(s, { tipo: 'mover', x: 17, y: 4 });
-  assert.equal(s.jugadores[0].x, 17);
+  assert.ok(motor.aplicar(s, { tipo: 'mover', ...b }).error);
+  s = hacer(s, { tipo: 'revelarPaso', x: secreto.x, y: secreto.y });
+  s = hacer(s, { tipo: 'mover', ...b });
+  assert.deepEqual([s.jugadores[0].x, s.jugadores[0].y], [b.x, b.y]);
 });
 
 test('Las actividades: una vez por estudiante, sector y día', () => {
   let s = con(partida(), s => {
     s.criaturas = [];
-    s.jugadores[0].x = 20; s.jugadores[0].y = 20; // enfermería
+    Object.assign(s.jugadores[0], centro(cat.config.enfermeria));
     s.jugadores[0].vida = 2;
   });
   s = hacer(s, { tipo: 'actividad' });
@@ -113,4 +119,14 @@ test('Partidas de 1, 3 y 6 estudiantes en las cuatro aventuras avanzan sin bloqu
       assert.deepEqual(motor.validar(s), [], `${aventura} con ${n}`);
     }
   }
+});
+
+test('El mapa: cada sector es una sala con su centro, sus fichas y salida al resto; hay entradas al castillo', () => {
+  for (let n = 1; n <= 16; n++) {
+    const { x, y } = centro(n);
+    assert.equal(sector(x, y), n, `centro del sector ${n}`);
+    assert.ok(cat.mapa.puntos.some(p => p.sala === n), `fichas en el sector ${n}`);
+    assert.ok(cat.mapa.pasos.some(p => p.une.includes(n)), `paso desde el sector ${n}`);
+  }
+  assert.ok(cat.mapa.pasos.some(p => p.entrada), 'al menos una entrada al castillo');
 });
