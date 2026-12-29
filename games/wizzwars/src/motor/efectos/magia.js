@@ -4,7 +4,7 @@
 // Ningún efecto se interpreta a partir del texto de la carta.
 
 import { fallo, registrar, emitir, criaturaPorId, jugadorPorId, efectoActivo } from '../nucleo.js';
-import { manhattan, hayVision, indicePaso, sectorDe, criaturaPuedePisar, hayPiezaEn } from '../mapa.js';
+import { manhattan, hayVision, sectorDe, criaturaPuedeIr, hayPiezaEn, junto, distanciaPaso, vePaso } from '../mapa.js';
 import { impactar, expulsarCriatura, curar, recuperarMagia, viajar, defCriatura, nombreSector } from '../combate.js';
 import { prepararApertura, validarExploracion, resolverExploracion, candidatosMirar, defPunto, AMBITOS } from '../exploracion.js';
 import { quitarCarta } from '../cartas.js';
@@ -32,6 +32,16 @@ function objetivoCasilla(c, j, objetivo, def) {
   const alcance = alcanceDe(c, def);
   if (manhattan(j, objetivo) > alcance) fallo(`Fuera de alcance: ${def.nombre} llega a ${alcance} pasos`);
   if (!hayVision(c.s, c.cat, j, objetivo)) fallo('No tienes línea de visión');
+}
+
+function objetivoPaso(c, j, objetivo, def, tipo, error) {
+  const { s, cat } = c;
+  const i = objetivo && Number.isInteger(objetivo.paso) ? objetivo.paso : -1;
+  if (i < 0 || i >= cat.mapa.pasos.length || cat.mapa.pasos[i].tipo !== tipo) fallo(error);
+  const alcance = alcanceDe(c, def);
+  if (distanciaPaso(cat, j, i) > alcance) fallo(`Fuera de alcance: ${def.nombre} llega a ${alcance} pasos`);
+  if (!vePaso(s, cat, j, i)) fallo('No tienes línea de visión');
+  return i;
 }
 
 const ataque = dano => (c, j, objetivo, def) => {
@@ -71,13 +81,12 @@ function revelio(c, j, objetivo, def) {
       return {};
     };
   }
-  objetivoCasilla(c, j, objetivo, def);
-  const i = indicePaso(cat, objetivo.x, objetivo.y);
-  if (i < 0 || cat.mapa.pasos[i].tipo !== 'secreta' || s.pasos[i].revelado) fallo('Ahí no hay ningún paso secreto oculto');
+  const i = objetivoPaso(c, j, objetivo, def, 'secreta', 'Ahí no hay ningún paso secreto oculto');
+  if (s.pasos[i].revelado) fallo('Ese paso secreto ya está a la vista');
   return () => {
     s.pasos[i].revelado = true;
     registrar(c, `🕯️ ${j.nombre} revela el paso secreto`);
-    emitir(c, { tipo: 'revelarPaso', jugador: j.id, x: objetivo.x, y: objetivo.y });
+    emitir(c, { tipo: 'revelarPaso', jugador: j.id, paso: i, x: cat.mapa.pasos[i].x, y: cat.mapa.pasos[i].y });
     return {};
   };
 }
@@ -93,7 +102,7 @@ function depulso(c, j, objetivo, def) {
     for (let i = 0; i < 2; i++) {
       const x = k.x + dir[0], y = k.y + dir[1];
       // Empujada, una criatura no abre ni cruza puertas cerradas
-      if (!criaturaPuedePisar(s, cat, { tipo: 'empujada' }, x, y) || hayPiezaEn(s, x, y)) break;
+      if (!criaturaPuedeIr(s, cat, { tipo: 'empujada' }, k, dir[0], dir[1]) || hayPiezaEn(s, x, y)) break;
       k.x = x; k.y = y; movido++;
     }
     registrar(c, `💨 ${j.nombre} empuja a ${defCriatura(c, k).nombre} ${movido} ${movido === 1 ? 'paso' : 'pasos'}`);
@@ -105,13 +114,12 @@ function depulso(c, j, objetivo, def) {
 function bombarda(c, j, objetivo, def) {
   const { s, cat } = c;
   if (objetivo && objetivo.criatura) return ataque(4)(c, j, objetivo, def);
-  objetivoCasilla(c, j, objetivo, def);
-  const i = indicePaso(cat, objetivo.x, objetivo.y);
-  if (i < 0 || cat.mapa.pasos[i].tipo !== 'agrietado' || s.pasos[i].abierto) fallo('Bombarda solo abre el muro agrietado o daña criaturas');
+  const i = objetivoPaso(c, j, objetivo, def, 'agrietado', 'Bombarda solo abre el muro agrietado o daña criaturas');
+  if (s.pasos[i].abierto) fallo('Ese muro ya está derribado');
   return () => {
     s.pasos[i].abierto = true;
     registrar(c, `💥 ${j.nombre} derriba el muro agrietado`);
-    emitir(c, { tipo: 'abrirMuro', jugador: j.id, x: objetivo.x, y: objetivo.y });
+    emitir(c, { tipo: 'abrirMuro', jugador: j.id, paso: i, x: cat.mapa.pasos[i].x, y: cat.mapa.pasos[i].y });
     return {};
   };
 }
@@ -139,7 +147,7 @@ function patronum(c, j, objetivo, def) {
 function objetivoAliado(c, j, objetivo, alcance) {
   const a = objetivo && objetivo.jugador ? jugadorPorId(c.s, objetivo.jugador) : j;
   if (!a || !a.activo) fallo('Ese estudiante no está en el tablero');
-  if (manhattan(j, a) > alcance) fallo('Tiene que estar a tu lado');
+  if (a !== j && (alcance <= 1 ? !junto(c.s, c.cat, j, a) : manhattan(j, a) > alcance)) fallo('Tiene que estar a tu lado');
   return a;
 }
 
@@ -187,7 +195,7 @@ export function prepararEnvio(c, j, carta, aliadoId, { adyacente, excluir = null
   if (!j.objetos.includes(carta) && !j.ayudas.includes(carta)) fallo('No tienes ese objeto');
   const a = jugadorPorId(c.s, aliadoId);
   if (!a || a.id === j.id) fallo('Elige a otro estudiante');
-  if (adyacente && (!a.activo || manhattan(j, a) !== 1)) fallo('Tiene que estar a tu lado (no en diagonal)');
+  if (adyacente && (!a.activo || !junto(c.s, c.cat, j, a))) fallo('Tiene que estar a tu lado (no en diagonal ni con un muro en medio)');
   return () => {
     const zona = quitarCarta(j, carta);
     a[zona].push(carta);

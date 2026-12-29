@@ -14,7 +14,7 @@ import { EVENTOS } from './efectos/eventos.js';
 import { LUGARES } from './efectos/lugares.js';
 import { CARTAS, alcanceDe } from './efectos/magia.js';
 import { planCriatura, detectables, alcanceAtaque } from './criaturas.js';
-import { rutaEstudiante, explorarEstudiante, hayVision, manhattan, sectorDe, sectorDeActividad, pasoAbierto } from './mapa.js';
+import { rutaEstudiante, explorarEstudiante, hayVision, manhattan, sectorDe, sectorDeActividad, pasoAbierto, junto, distanciaPaso, vePaso, pasosJunto } from './mapa.js';
 import { candidatosMirar } from './exploracion.js';
 
 const copiar = typeof structuredClone === 'function' ? structuredClone : x => JSON.parse(JSON.stringify(x));
@@ -98,7 +98,11 @@ export function crearMotor(cat) {
     candidatosMirar: (s, filtro) => candidatosMirar(contexto(s), filtro),
     candidatoMision: (s, punto) => !!(AVENTURAS[s.mision.id].candidato && AVENTURAS[s.mision.id].candidato(contexto(s), punto)),
     sectorDe: (x, y) => sectorDe(cat, x, y),
-    sectorDeActividad: (x, y) => sectorDeActividad(cat, x, y),
+    sectorDeActividad: (s, x, y) => sectorDeActividad(s, cat, x, y),
+    junto: (s, a, b) => junto(s, cat, a, b),
+    distanciaPaso: (desde, i) => distanciaPaso(cat, desde, i),
+    vePaso: (s, desde, i) => vePaso(s, cat, desde, i),
+    pasosJunto: (x, y) => pasosJunto(cat, x, y),
     pasoAbierto: (s, i) => pasoAbierto(s, cat, i),
     manhattan
   };

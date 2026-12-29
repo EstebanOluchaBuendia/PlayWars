@@ -58,7 +58,7 @@ export const SECUNDARIAS = {
   SEC13: una(h => h.tipo === 'rastrear'),
   SEC14: una(h => h.tipo === 'derrotar'),
   SEC15: una(h => h.tipo === 'descansar' && h.exterior),
-  SEC16: distintos(h => h.tipo === 'cruzarPaso', h => h.x + ',' + h.y, 2),
+  SEC16: distintos(h => h.tipo === 'cruzarPaso', h => h.paso, 2),
   SEC17: una(h => explorar(h) && h.mueble === 'armario', c => conFicha(c, p => p.tipo === 'armario').length > 0),
   SEC18: una(h => explorar(h) && h.retirada && h.fase === MEDIANOCHE, c => conFicha(c, () => true).length > 0),
   SEC19: una(actividad(15)),

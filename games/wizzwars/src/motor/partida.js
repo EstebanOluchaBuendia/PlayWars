@@ -1,7 +1,7 @@
 // Preparación de la mesa y validación de partidas guardadas o importadas.
 
 import { sembrar, barajar, entero } from './azar.js';
-import { sueloLibreCercano, centroDe, suelo, tipoCelda } from './mapa.js';
+import { sueloLibreCercano, centroDe, suelo } from './mapa.js';
 import { ponerCriatura } from './combate.js';
 import { AVENTURAS } from './efectos/aventuras.js';
 import { publicarSecundaria } from './efectos/secundarias.js';
@@ -173,7 +173,7 @@ export function validarEstado(cat, s) {
     const pendienteSuya = s.pendiente && s.pendiente.tipo === 'descartar' && s.pendiente.jugador === j.id;
     if (!pendienteSuya && (j.objetos.length > config.objetos + 3 || j.ayudas.length > config.ayudas + 3)) err(`${j.nombre}: demasiadas cartas`);
     if (j.activo) {
-      if (!dentro(j.x, j.y) || tipoCelda(cat, j.x, j.y) === '#' || tipoCelda(cat, j.x, j.y) === 'F') err(`${j.nombre}: posición fuera del suelo`);
+      if (!dentro(j.x, j.y) || !suelo(s, cat, j.x, j.y)) err(`${j.nombre}: posición fuera del suelo`);
       const k = j.x + ',' + j.y;
       if (ocupadas.has(k)) err(`Dos piezas en ${k}`);
       ocupadas.add(k);
@@ -184,7 +184,7 @@ export function validarEstado(cat, s) {
     if (!cat.criaturas[k.tipo]) err('Criatura de tipo desconocido');
     if (idsCriatura.has(k.id)) err(`Criatura ${k.id} duplicada`);
     idsCriatura.add(k.id);
-    if (!dentro(k.x, k.y) || tipoCelda(cat, k.x, k.y) === '#' || tipoCelda(cat, k.x, k.y) === 'F') err(`Criatura ${k.id} fuera del suelo`);
+    if (!dentro(k.x, k.y) || !suelo(s, cat, k.x, k.y)) err(`Criatura ${k.id} fuera del suelo`);
     const clave = k.x + ',' + k.y;
     if (ocupadas.has(clave)) err(`Dos piezas en ${clave}`);
     ocupadas.add(clave);

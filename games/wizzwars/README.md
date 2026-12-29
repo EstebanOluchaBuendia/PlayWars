@@ -24,7 +24,7 @@ games/wizzwars/
 │   │   ├── partida.js       Estado inicial, preparación de la mesa y validación de partidas importadas
 │   │   ├── flujo.js         Cola de tareas: rondas, turnos, criaturas, amanecer, acontecimientos
 │   │   ├── acciones.js      Acciones de los estudiantes y respuestas a decisiones
-│   │   ├── mapa.js          Casillas, pasos, visión y caminos
+│   │   ├── mapa.js          Casillas, paredes, pasos, visión y caminos
 │   │   ├── combate.js, criaturas.js, cartas.js, exploracion.js
 │   │   ├── nucleo.js, azar.js, catalogo.js
 │   │   └── efectos/         Un manejador por carta, acontecimiento, lugar, secundaria y aventura
@@ -60,19 +60,41 @@ Cómo se reparte el espacio:
 
 ## Cambiar el mapa
 
-El castillo se dibuja en `data/mapa.json` y el código no hay que tocarlo.
+El castillo se dibuja en `data/mapa.json`, en la lista `plano`, y el código no hay que tocarlo. Las paredes van **entre** casillas y no ocupan sitio.
 
-- **`filas`:** el dibujo, una línea de texto por fila. `#` es muro o seto, `.` suelo, `F` mueble y `D` paso entre salas.
-- **Salas:** cada grupo de suelo y muebles unidos por los lados es una sala, y cada sala es un sector.
-- **`centros`:** una casilla de suelo libre (`.`) por sector, en orden del 1 al 16. Ese centro dice qué sector es cada sala y es donde se usa su actividad. Los sectores 1 a 8 son el exterior (1 y 2, el bosque) y los 9 a 16, el castillo.
-- **`fichas`:** una por cada `F`, con su `id`, `x`, `y`, el sector en `sala` y el `tipo` (estantería, armario, cofre o cofre cerrado).
-- **`pasos`:** uno por cada `D`, con `x`, `y` y `tipo` (camino, abierta, cerrada, secreta, agrietado o nocturna). Cada paso tiene que unir exactamente dos salas.
+El plano va a doble resolución: una línea de texto por cada fila de casillas y otra por cada fila de bordes. La casilla (x, y) está en la línea 2y+1, carácter 2x+1. Su borde este queda justo a la derecha y su borde sur, justo debajo. Los caracteres de las esquinas son solo adorno.
 
-Las entradas al castillo son los pasos que unen un sector exterior con uno del castillo. Las criaturas en marcha y las arañas de la invasión van hacia ellas.
+**Casillas**
 
-Al cargar se comprueba todo lo anterior. Si algo no cuadra, el juego avisa con un mensaje que dice qué casilla falla, por ejemplo «La ficha P12 no está sobre un mueble». Después de cambiar el mapa, ejecuta `npm test`: las pruebas buscan sus casillas en el propio mapa, así que siguen valiendo.
+- `.` suelo.
+- `~` agua: no se pisa, pero deja ver.
+- `#` macizo: árboles fuera, piedra en el castillo.
+- `,` fuera del mapa.
+- `m` mesa o cama: no se pisa, pero deja ver.
+- Muebles con ficha: `e` estantería, `a` armario, `c` cofre y `k` cofre cerrado. Las fichas se numeran P01, P02… en orden de lectura.
+- Letras `A` a `P`: el centro del sector 1 a 16. Es suelo y es donde se usa la actividad del sector.
 
-Las partidas guardadas llevan una huella del mapa. Si el mapa cambia, las partidas anteriores ya no se cargan, porque sus piezas estarían en otro sitio.
+**Bordes**
+
+- Espacio: libre.
+- `|` o `-`: muro.
+- `:`: límite entre dos sectores que se cruza sin puerta (por ejemplo, del bosque al claro).
+- Pasos: `o` puerta abierta, `x` puerta cerrada, `?` paso secreto, `%` muro agrietado, `n` puerta nocturna y `=` camino.
+- `d`: puerta dentro de un mismo sector, siempre abierta (la de la cabaña del claro).
+
+Cada sector es todo lo que se alcanza desde su letra sin cruzar muros, límites ni pasos. Los sectores 1 a 8 son el exterior (1 y 2, el bosque) y los 9 a 16, el castillo. El castillo y el exterior solo se unen por pasos: esas son las entradas al castillo, hacia las que van las criaturas en marcha y las arañas de la invasión.
+
+Al cargar se comprueba que:
+
+- están las 16 letras y cada una en su propio sector;
+- cada paso une dos sectores distintos y tiene suelo a los dos lados;
+- cada mueble tiene una casilla libre al lado;
+- todo el suelo se comunica;
+- el número de muebles con ficha coincide con el de fichas.
+
+Si algo no cuadra, el juego avisa con un mensaje que dice qué casilla falla, por ejemplo «La casilla 7,7 queda aislada del resto del mapa». Después de cambiar el mapa, ejecuta `npm test`: las pruebas buscan sus casillas en el propio mapa, así que siguen valiendo.
+
+Las partidas guardadas llevan una huella del plano. Si el plano cambia, las partidas anteriores ya no se cargan, porque sus piezas estarían en otro sitio.
 
 ## Guardado
 
@@ -100,25 +122,28 @@ cd games/wizzwars
 npm test        # o: node --test
 ```
 
-Necesita Node 20 o superior, y el juego no tiene ninguna dependencia. Hay 36 pruebas:
+Necesita Node 20 o superior, y el juego no tiene ninguna dependencia. Hay 37 pruebas:
 
 - Los 25 casos del capítulo 9 (`tests/capitulo9.test.js`).
-- 11 pruebas generales (`tests/motor.test.js`): cobertura de catálogos, forma del mapa, economía de fichas, visión, semillas, acciones rechazadas, importación de partidas dañadas, movimiento y partidas completas de 1, 3 y 6 estudiantes en las cuatro aventuras.
+- 12 pruebas generales (`tests/motor.test.js`): cobertura de catálogos, forma del mapa, economía de fichas, visión, semillas, acciones rechazadas, importación de partidas dañadas, movimiento, paredes y puertas, y partidas completas de 1, 3 y 6 estudiantes en las cuatro aventuras.
 
-Los 25 casos del capítulo 9 están comprobados en el motor. La interfaz no tiene pruebas automáticas: se ha revisado en Node que cada acción que ofrece al tocar una casilla o una carta es válida para el motor, pero falta probarla a mano en móvil y escritorio.
+Los 25 casos del capítulo 9 están comprobados en el motor. La interfaz no tiene pruebas automáticas: se ha revisado en Node que cada acción que ofrece al tocar una casilla, una puerta o una carta es válida para el motor, pero falta probarla a mano en móvil y escritorio.
 
 ## Decisiones tomadas donde el diseño no concreta
 
 Son interpretaciones del diseño, no reglas nuevas. Si alguna no es la que queríais, se cambia en el motor.
 
 1. **Robos múltiples.** Cuando se roban varias cartas a la vez, se roban todas y después se elige qué conservar si no caben.
-2. **Despliegue de arañas.** Quien ya está fuera, en un sector exterior que linda con el castillo (las filas 9 a 15 del diseño original), se queda donde está en lugar de elegir casilla.
+2. **Despliegue de arañas.** Quien ya está fuera, en un sector exterior con entrada al castillo, se queda donde está en lugar de elegir casilla.
 3. **Arañas sueltas.** Las que no caben en su sector de salida se reparten entre los sectores 1 y 2.
 4. **Niebla.** El acontecimiento que resta alcance se aplica también al ataque de las criaturas.
 5. **Reacciones.** Protego solo se puede usar ante el ataque de una criatura, que es el único daño que llega fuera del turno.
 6. **Castillo maldito, puntos candidatos.** Mirar un punto candidato sin fragmento lo descarta como candidato.
 7. **Castillo maldito, puntos agotados.** Se puede explorar un candidato agotado, para que la búsqueda no se bloquee.
 8. **Casas.** Los nombres son genéricos (Casa roja, azul, verde y amarilla).
+9. **Puertas entre casillas.** Como las puertas van en las paredes, una puerta está «a tu lado» si estás en una de sus dos casillas. Para el alcance de un hechizo, la puerta cuenta como una casilla más allá de la casilla de al lado.
+10. **Puerta nocturna.** Nadie puede quedarse encima de una puerta, así que se abre en noche y medianoche y se cierra al amanecer, sin aplazamientos.
+11. **Paredes.** No se explora, no se golpea ni se entrega nada a través de una pared, aunque las dos casillas compartan lado.
 
 ## Contenido con marca de terceros
 

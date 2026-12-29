@@ -3,7 +3,7 @@
 import { registrar, emitir, fallo, efectoActivo, azarEntero } from './nucleo.js';
 import { elegir } from './azar.js';
 import { robarMagia } from './cartas.js';
-import { manhattan, indicePaso, esExterior, esCastillo, esBosque } from './mapa.js';
+import { manhattan, esExterior, esCastillo, esBosque, junto, distanciaPaso, describirPaso } from './mapa.js';
 import { nombreSector } from './combate.js';
 
 export const VALOR_TEXTO = ['vacía', 'una carta', 'dos cartas', 'tres cartas'];
@@ -129,20 +129,21 @@ export function prepararApertura(c, j, objetivo, alcance) {
   if (objetivo && objetivo.punto) {
     const e = s.puntos[objetivo.punto];
     if (!e || !e.cerrado) fallo('Ese cofre no está cerrado');
-    if (manhattan(j, defPunto(c, objetivo.punto)) > alcance) fallo('Tienes que estar al lado del cofre');
+    const p = defPunto(c, objetivo.punto);
+    if (alcance <= 1 ? !junto(s, cat, j, p) : manhattan(j, p) > alcance) fallo('Tienes que estar al lado del cofre');
     return () => {
       e.cerrado = false;
       registrar(c, `🔓 ${j.nombre} abre el ${describirPunto(c, objetivo.punto)}`);
       emitir(c, { tipo: 'abrir', jugador: j.id, cofre: true, punto: objetivo.punto });
     };
   }
-  if (!objetivo || objetivo.x === undefined) fallo('Elige una cerradura');
-  const i = indicePaso(cat, objetivo.x, objetivo.y);
-  if (i < 0 || cat.mapa.pasos[i].tipo !== 'cerrada' || s.pasos[i].abierto) fallo('Ahí no hay ninguna cerradura cerrada');
-  if (manhattan(j, objetivo) > alcance) fallo('Tienes que estar al lado de la cerradura');
+  const i = objetivo && Number.isInteger(objetivo.paso) ? objetivo.paso : -1;
+  if (i < 0) fallo('Elige una cerradura');
+  if (i >= cat.mapa.pasos.length || cat.mapa.pasos[i].tipo !== 'cerrada' || s.pasos[i].abierto) fallo('Ahí no hay ninguna cerradura cerrada');
+  if (distanciaPaso(cat, j, i) > alcance) fallo('Tienes que estar al lado de la cerradura');
   return () => {
     s.pasos[i].abierto = true;
-    registrar(c, `🔓 ${j.nombre} abre la cerradura de (${objetivo.x}, ${objetivo.y})`);
-    emitir(c, { tipo: 'abrir', jugador: j.id, cofre: false, x: objetivo.x, y: objetivo.y });
+    registrar(c, `🔓 ${j.nombre} abre la cerradura ${describirPaso(cat, i)}`);
+    emitir(c, { tipo: 'abrir', jugador: j.id, cofre: false, paso: i, x: cat.mapa.pasos[i].x, y: cat.mapa.pasos[i].y });
   };
 }

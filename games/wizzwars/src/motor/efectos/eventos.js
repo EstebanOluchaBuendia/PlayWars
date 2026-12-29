@@ -3,7 +3,7 @@
 
 import { registrar, anadirEfecto, azarEntero } from '../nucleo.js';
 import { elegir } from '../azar.js';
-import { sectorDe, esCastillo, esExterior, indicePaso } from '../mapa.js';
+import { sectorDe, esCastillo, esExterior, describirPaso } from '../mapa.js';
 import { curar, recuperarMagia, viajar, aparecerReserva } from '../combate.js';
 import { reponer, mostrarAlAzar, AMBITOS } from '../exploracion.js';
 
@@ -55,8 +55,7 @@ export const EVENTOS = {
     const elegido = cierres[azarEntero(c, cierres.length)];
     if (elegido.paso !== undefined) {
       s.pasos[elegido.paso].abierto = true;
-      const p = cat.mapa.pasos[elegido.paso];
-      registrar(c, `🔓 Cerraduras flojas: se abre la cerradura de (${p.x}, ${p.y})`);
+      registrar(c, `🔓 Cerraduras flojas: se abre la cerradura ${describirPaso(cat, elegido.paso)}`);
     } else {
       s.puntos[elegido.punto].cerrado = false;
       registrar(c, `🔓 Cerraduras flojas: se abre un cofre de ${cat.lugarPorSector[cat.mapa.puntoPorId[elegido.punto].sala].lugar}`);
@@ -100,4 +99,3 @@ export function ejecutarEvento(c, id) {
   c.evento = null;
 }
 
-export { indicePaso };

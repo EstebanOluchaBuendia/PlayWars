@@ -125,8 +125,9 @@ export function crearTablero(lienzo, { cat, consultas, colorCasa, alTocar }) {
     punteros.delete(e.pointerId);
     if (punteros.size === 0) {
       if (arrastre && !arrastre.movido && e.type === 'pointerup') {
-        const x = Math.floor((p.x - cam.ox) / cam.e), y = Math.floor((p.y - cam.oy) / cam.e);
-        if (x >= 0 && y >= 0 && x < ancho && y < alto) alTocar(x, y);
+        const fx = (p.x - cam.ox) / cam.e, fy = (p.y - cam.oy) / cam.e;
+        const x = Math.floor(fx), y = Math.floor(fy);
+        if (x >= 0 && y >= 0 && x < ancho && y < alto) alTocar(x, y, pasoCercano(fx, fy));
       }
       arrastre = null;
       pinza = null;
@@ -144,6 +145,17 @@ export function crearTablero(lienzo, { cat, consultas, colorCasa, alTocar }) {
     const p = local(e);
     zoomEn(p.x, p.y, cam.e * (e.deltaY < 0 ? 1.15 : 1 / 1.15));
   }, { passive: false });
+
+  // Paso (puerta) cuyo centro está a menos de 0,3 casillas del toque, o -1
+  function pasoCercano(fx, fy) {
+    let mejor = -1, dMin = 0.3;
+    cat.mapa.pasos.forEach((p, i) => {
+      const [mx, my] = p.lado === 'E' ? [p.x + 1, p.y + 0.5] : [p.x + 0.5, p.y + 1];
+      const d = Math.hypot(fx - mx, fy - my);
+      if (d < dMin) { dMin = d; mejor = i; }
+    });
+    return mejor;
+  }
 
   // ---------- Dibujo ----------
   function celda(x, y) {
@@ -202,28 +214,81 @@ export function crearTablero(lienzo, { cat, consultas, colorCasa, alTocar }) {
     ctx.drawImage(textura, desdeX * LADO, desdeY * LADO, LADO, LADO, sx, sy, cam.e, cam.e);
   }
 
+  // Rectángulo a lo largo del borde de un paso: de «desde» a «hasta» (0–1) de su largo y «grosor» en casillas
+  function barra(p, desde, hasta, grosor, color) {
+    const [sx, sy] = celda(p.x, p.y);
+    const g = Math.max(2, cam.e * grosor);
+    ctx.fillStyle = color;
+    if (p.lado === 'E') ctx.fillRect(sx + cam.e - g / 2, sy + cam.e * desde, g, cam.e * (hasta - desde));
+    else ctx.fillRect(sx + cam.e * desde, sy + cam.e - g / 2, cam.e * (hasta - desde), g);
+  }
+
+  function centroPaso(p) {
+    const [sx, sy] = celda(p.x, p.y);
+    return p.lado === 'E' ? [sx + cam.e, sy + cam.e / 2] : [sx + cam.e / 2, sy + cam.e];
+  }
+
   function dibujarPasos() {
+    const G = 0.25; // grosor de las paredes
     cat.mapa.pasos.forEach((p, i) => {
       const e = estado.pasos[i];
-      const vertical = p.cruce === 'horizontal'; // paso en un muro vertical: se cruza en horizontal
       const abierto = consultas.pasoAbierto(estado, i);
-      if (p.tipo === 'secreta' && !e.revelado) {
-        copiarTextura(p.x, p.y - 1, p.x, p.y);
-        if (capas.revelar) marco(p.x, p.y, '#ff80ff', 1);
-      } else if (p.tipo === 'secreta') {
-        ponerSprite(sprite('arco'), p.x, p.y, 1, vertical);
-      } else if (p.tipo === 'agrietado') {
-        if (abierto) ponerSprite(sprite('escombros'), p.x, p.y);
-        else ponerSprite(sprite('grieta'), p.x, p.y);
-      } else if (p.tipo === 'cerrada') {
-        ponerSprite(sprite(e.abierto ? 'puertaAbierta' : 'puertaCerrada'), p.x, p.y, 1, vertical);
-      } else if (p.tipo === 'nocturna') {
-        ponerSprite(sprite(abierto ? 'nocturnaAbierta' : 'nocturnaCerrada'), p.x, p.y, 1, vertical);
-      } else if (p.tipo === 'abierta') {
-        ponerSprite(sprite('puertaAbierta'), p.x, p.y, 1, vertical);
+      const piedra = cat.mapa.castilloPorCelda[cat.mapa.clave(p.x, p.y)] || cat.mapa.castilloPorCelda[cat.mapa.clave(p.x2, p.y2)] || p.une.includes(8);
+      const jamba = piedra ? '#8d86a0' : '#24572a';
+      const jambas = (color = jamba) => { barra(p, -0.05, 0.16, G, color); barra(p, 0.84, 1.05, G, color); };
+      const [cx, cy] = centroPaso(p);
+      if (p.tipo === 'camino') {
+        barra(p, 0.12, 0.88, 0.6, '#a88a55b0');
+      } else if (p.tipo === 'secreta' && !e.revelado) {
+        barra(p, -0.05, 1.05, G, jamba);
+        if (capas.revelar) { ctx.strokeStyle = '#ff80ff'; ctx.lineWidth = 2; ctx.strokeRect(cx - cam.e * 0.5, cy - cam.e * 0.5, cam.e, cam.e); }
+      } else if (p.tipo === 'agrietado' && !abierto) {
+        barra(p, -0.05, 1.05, G, jamba);
+        ctx.strokeStyle = '#15121c';
+        ctx.lineWidth = Math.max(1, cam.e * 0.05);
+        ctx.beginPath();
+        for (let n = 0; n <= 4; n++) {
+          const a = -0.4 + n * 0.2, b = (n % 2 ? 1 : -1) * 0.07;
+          const [x, y] = p.lado === 'E' ? [cx + b * cam.e, cy + a * cam.e] : [cx + a * cam.e, cy + b * cam.e];
+          if (n === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      } else if ((p.tipo === 'cerrada' || p.tipo === 'nocturna') && !abierto) {
+        const [madera, hoja, adorno] = p.tipo === 'cerrada' ? ['#3e2614', '#8a5a32', '#ffd23f'] : ['#141030', '#2e3a7a', '#f3e48a'];
+        barra(p, -0.05, 1.05, G * 1.3, madera);
+        barra(p, 0.1, 0.9, G * 0.8, hoja);
+        ctx.fillStyle = adorno;
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(1.5, cam.e * 0.08), 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Abierta (o ya abierta): jambas y umbral
+        jambas(p.tipo === 'nocturna' ? '#2e3a7a' : jamba);
+        if (p.tipo === 'agrietado') {
+          ctx.fillStyle = '#6d667c';
+          for (const [a, b] of [[0.25, -0.2], [0.4, 0.15], [0.62, -0.1], [0.75, 0.2]]) {
+            const [x, y] = p.lado === 'E' ? [cx + b * cam.e, cy + (a - 0.5) * cam.e] : [cx + (a - 0.5) * cam.e, cy + b * cam.e];
+            ctx.fillRect(x - cam.e * 0.05, y - cam.e * 0.05, cam.e * 0.1, cam.e * 0.1);
+          }
+        } else {
+          barra(p, 0.16, 0.84, G * 0.35, p.tipo === 'secreta' ? '#4d2a6e' : p.tipo === 'nocturna' ? '#3a4a9a' : '#6b4426');
+        }
       }
-      if (e.maldito) ponerSprite(sprite('maldito'), p.x, p.y);
+      if (e.maldito) {
+        barra(p, -0.05, 1.05, G * 1.2, '#8a3cd0dd');
+        ctx.fillStyle = '#e0a0ff';
+        ctx.fillRect(cx - 1, cy - 1, 3, 3);
+      }
     });
+  }
+
+  function marcoPaso(i, color, grosor) {
+    const p = cat.mapa.pasos[i];
+    const [cx, cy] = centroPaso(p);
+    const [w, h] = p.lado === 'E' ? [cam.e * 0.6, cam.e * 1.1] : [cam.e * 1.1, cam.e * 0.6];
+    ctx.strokeStyle = color;
+    ctx.lineWidth = grosor;
+    ctx.strokeRect(cx - w / 2, cy - h / 2, w, h);
   }
 
   function spriteMueble(p) {
@@ -350,6 +415,15 @@ export function crearTablero(lienzo, { cat, consultas, colorCasa, alTocar }) {
       rellenar(x, y, '#ffe68a30');
       marco(x, y, '#ffe68a', Math.max(2, cam.e * 0.08), 0);
     }
+    if (capas.objetivosPaso) for (const i of capas.objetivosPaso) {
+      const p = cat.mapa.pasos[i];
+      const [cx, cy] = centroPaso(p);
+      ctx.fillStyle = '#ffe68a40';
+      const [w, h] = p.lado === 'E' ? [cam.e * 0.6, cam.e * 1.1] : [cam.e * 1.1, cam.e * 0.6];
+      ctx.fillRect(cx - w / 2, cy - h / 2, w, h);
+      marcoPaso(i, '#ffe68a', Math.max(2, cam.e * 0.08));
+    }
+    if (capas.seleccionPaso !== undefined) marcoPaso(capas.seleccionPaso, '#ffffff', Math.max(2, cam.e * 0.08));
     if (capas.marcados) for (const k of capas.marcados) {
       const x = k % ancho, y = Math.floor(k / ancho);
       rellenar(x, y, '#5ad16a55');

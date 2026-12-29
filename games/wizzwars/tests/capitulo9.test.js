@@ -1,7 +1,7 @@
 // Casos del capítulo 9 («Pruebas que debe superar la aplicación»), uno por prueba.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { motor, cat, partida, hacer, con, centro, junto, aDistancia, enLinea, entradaCastillo, sector } from './ayuda.js';
+import { motor, cat, partida, hacer, con, centro, junto, aDistancia, enLinea, entradaCastillo, sector, mueble, distancias } from './ayuda.js';
 import { esCastillo } from '../src/motor/mapa.js';
 import { sectorDe } from '../src/motor/mapa.js';
 import { robarMagia } from '../src/motor/cartas.js';
@@ -9,6 +9,13 @@ import { robarCriatura } from '../src/motor/combate.js';
 import { resolverExploracion } from '../src/motor/exploracion.js';
 
 const { contexto, procesar } = motor._interno;
+
+// Muebles de las pruebas: un cofre cerrado con sitio alrededor para caminar 3 y 4 pasos, y un cofre normal
+const P36 = mueble('cofre cerrado', p => {
+  const d = [...distancias(junto(p.id)).values()];
+  return d.includes(3) && d.includes(4) && [[1, 1], [1, -1], [-1, 1], [-1, -1]].some(([dx, dy]) => cat.mapa.filas[p.y + dy]?.[p.x + dx] === '.');
+});
+const P33 = mueble('cofre');
 
 // Situación aislada: sin criaturas, acontecimientos ni secundarias que interfieran
 function aislada(opciones = {}) {
@@ -56,15 +63,15 @@ test('1 · Seis participantes sin nombre y misma casa: seis posiciones libres ju
 });
 
 test('2 · Dado 4, caminar 3, abrir con magia, explorar y caminar 4: cero pasos, cero interacciones, dos de magia gastados', () => {
-  // P36 es un cofre cerrado: se llega a su lado en 3 pasos y después se caminan 4 más
-  const lado = junto('P36');
+  // Un cofre cerrado: se llega a su lado en 3 pasos y después se caminan 4 más
+  const lado = junto(P36);
   const inicio = aDistancia(lado, 3);
   const final = aDistancia(lado, 4, [inicio]);
   let s = con(aislada(), s => {
     const j = s.jugadores[0];
     j.x = inicio.x; j.y = inicio.y;
     dar(s, j, 'MAG02', 'hechizos');
-    s.puntos.P36.ficha = Object.keys(s.fichas).find(f => s.fichas[f] === 0);
+    s.puntos[P36].ficha = Object.keys(s.fichas).find(f => s.fichas[f] === 0);
     s.prueba.dados = [4];
   });
   // El primer turno ya empezó al crear la partida: se pasa al siguiente con el dado forzado
@@ -73,8 +80,8 @@ test('2 · Dado 4, caminar 3, abrir con magia, explorar y caminar 4: cero pasos,
   assert.equal(s.turno.movimiento, 7);
   assert.equal(s.jugadores[0].magia, 4);
   s = hacer(s, { tipo: 'mover', ...lado });
-  s = hacer(s, { tipo: 'lanzar', carta: s.jugadores[0].hechizos[1], objetivo: { punto: 'P36' } });
-  s = hacer(s, { tipo: 'explorar', punto: 'P36' });
+  s = hacer(s, { tipo: 'lanzar', carta: s.jugadores[0].hechizos[1], objetivo: { punto: P36 } });
+  s = hacer(s, { tipo: 'explorar', punto: P36 });
   s = hacer(s, { tipo: 'mover', ...final });
   assert.equal(s.turno.movimiento, 0);
   assert.equal(s.turno.interaccion, false);
@@ -82,22 +89,22 @@ test('2 · Dado 4, caminar 3, abrir con magia, explorar y caminar 4: cero pasos,
 });
 
 test('3 · Explorar en diagonal: rechazo sin consumo', () => {
-  const m = cat.mapa.puntoPorId.P36;
+  const m = cat.mapa.puntoPorId[P36];
   const diagonal = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([dx, dy]) => ({ x: m.x + dx, y: m.y + dy })).find(c => cat.mapa.filas[c.y][c.x] === '.');
-  const s = con(aislada(), s => { Object.assign(s.jugadores[0], diagonal); s.puntos.P36.cerrado = false; });
-  const r = motor.aplicar(s, { tipo: 'explorar', punto: 'P36' });
+  const s = con(aislada(), s => { Object.assign(s.jugadores[0], diagonal); s.puntos[P36].cerrado = false; });
+  const r = motor.aplicar(s, { tipo: 'explorar', punto: P36 });
   assert.ok(r.error);
   assert.equal(r.estado, s);
   assert.equal(s.turno.interaccion, true);
 });
 
 test('4 · Segunda interacción o descanso tras explorar: rechazo sin consumo', () => {
-  let s = con(aislada(), s => { Object.assign(s.jugadores[0], junto('P33')); s.jugadores[0].vida = 3; });
-  s = hacer(s, { tipo: 'explorar', punto: 'P33' });
+  let s = con(aislada(), s => { Object.assign(s.jugadores[0], junto(P33)); s.jugadores[0].vida = 3; });
+  s = hacer(s, { tipo: 'explorar', punto: P33 });
   const antes = JSON.stringify(s);
   const descanso = motor.aplicar(s, { tipo: 'descansar', recurso: 'vida' });
   assert.match(descanso.error, /interacción/);
-  const otra = motor.aplicar(s, { tipo: 'rastrear', punto: 'P33' });
+  const otra = motor.aplicar(s, { tipo: 'rastrear', punto: P33 });
   assert.ok(otra.error);
   assert.equal(JSON.stringify(s), antes);
 });

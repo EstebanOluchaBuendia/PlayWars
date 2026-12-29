@@ -7,7 +7,7 @@ import * as guardado from '../persistencia.js';
 import { SECUNDARIAS } from '../motor/efectos/secundarias.js';
 import { crearTablero } from './tablero.js';
 import { el, preguntar, confirmar, elegirVarios, elegirUno, avisar } from './dialogos.js';
-import { infoCelda, objetivosCarta, modoCarta, jugadorTurno, describirPunto, nombreLugar, ICONO_FASE } from './acciones-ui.js';
+import { infoCelda, infoPaso, objetivosCarta, modoCarta, jugadorTurno, describirPunto, nombreLugar, ICONO_FASE } from './acciones-ui.js';
 import { cartaEl, huecoEl, animarRobo, retirar, repartir } from './cartas-ui.js';
 
 const $ = id => document.getElementById(id);
@@ -29,8 +29,8 @@ export async function iniciar() {
   // ---------- Estado de la interfaz ----------
   let estado = null;
   let historial = [];          // para deshacer en modo de prueba
-  let seleccion = null;        // { x, y, info }
-  let apuntando = null;        // { titulo, validos: [{x, y, accion}] }
+  let seleccion = null;        // { x, y, info } o { paso, info }
+  let apuntando = null;        // { titulo, validos: [{x, y, accion} o {paso, accion}] }
   let modoPrueba = null;       // { op, ... } a la espera de un toque en el tablero
   let revelar = false;
   let pestana = 'mision';
@@ -336,7 +336,8 @@ export async function iniciar() {
   }
 
   // ---------- Toques en el tablero ----------
-  function tocar(x, y) {
+  // Toque en la casilla (x, y); «paso» es la puerta tocada (≥ 0) si el toque cae junto a una
+  function tocar(x, y, paso = -1) {
     if (!estado || decidiendo) return;
     if (modoPrueba) {
       const op = modoPrueba;
@@ -347,13 +348,19 @@ export async function iniciar() {
       return;
     }
     if (apuntando) {
-      const c = apuntando.validos.find(v => v.x === x && v.y === y);
+      const c = (paso >= 0 && apuntando.validos.find(v => v.paso === paso))
+        || apuntando.validos.find(v => v.paso === undefined && v.x === x && v.y === y);
       if (c) aplicar(c.accion);
       else cancelarApuntado();
       return;
     }
+    if (paso >= 0) {
+      seleccion = { paso, info: infoPaso(ui, estado, paso) };
+      render();
+      return;
+    }
     // Segundo toque en la misma casilla: moverse directamente
-    if (seleccion && seleccion.x === x && seleccion.y === y) {
+    if (seleccion && seleccion.paso === undefined && seleccion.x === x && seleccion.y === y) {
       const mover = seleccion.info.acciones.find(a => a.accion && a.accion.tipo === 'mover' && a.valida);
       if (mover) { aplicar(mover.accion); return; }
     }
@@ -471,7 +478,8 @@ export async function iniciar() {
     const clave = (x, y) => cat.mapa.clave(x, y);
     const c = { revelar };
     if (apuntando) {
-      c.objetivos = new Set(apuntando.validos.map(v => clave(v.x, v.y)));
+      c.objetivos = new Set(apuntando.validos.filter(v => v.paso === undefined).map(v => clave(v.x, v.y)));
+      c.objetivosPaso = new Set(apuntando.validos.filter(v => v.paso !== undefined).map(v => v.paso));
       return c;
     }
     if (estado.pendiente && estado.pendiente.tipo === 'mirar') {
@@ -479,7 +487,8 @@ export async function iniciar() {
       return c;
     }
     if (jugadorTurno(estado) && !estado.pendiente && !estado.resultado) c.alcanzables = motor.consultas.alcanzables(estado);
-    if (seleccion) {
+    if (seleccion && seleccion.paso !== undefined) c.seleccionPaso = seleccion.paso;
+    else if (seleccion) {
       c.seleccion = { x: seleccion.x, y: seleccion.y };
       if (seleccion.info.ruta) {
         c.ruta = seleccion.info.ruta;
@@ -871,9 +880,9 @@ export async function iniciar() {
           'Una interacción: explorar un mueble que comparta lado contigo, usar la actividad de un sector (desde su centro o a su lado, una vez al día), descansar (+2 vida o +2 magia) o rastrear un punto agotado.',
           'Gratis: lanzar hechizos pagando magia, usar objetos, abrir cerraduras, dar objetos a quien esté a tu lado y tirar cartas.'
         ]),
-        ...seccion('Combate', ['Los hechizos necesitan alcance (se cuentan las casillas en horizontal y en vertical, sin diagonales) y línea de visión.', 'Muros, muebles y puertas cerradas tapan la vista; las figuras no.', 'Protego es una reacción: se usa cuando una criatura te ataca, fuera de tu turno.', 'A cero de vida sales del tablero hasta el siguiente amanecer, cuando vuelves a la enfermería con toda la vida. Conservas tus cartas.']),
+        ...seccion('Combate', ['Los hechizos necesitan alcance (se cuentan las casillas en horizontal y en vertical, sin diagonales) y línea de visión.', 'Muros, muebles y puertas cerradas tapan la vista; las figuras, el agua y las mesas no.', 'Protego es una reacción: se usa cuando una criatura te ataca, fuera de tu turno.', 'A cero de vida sales del tablero hasta el siguiente amanecer, cuando vuelves a la enfermería con toda la vida. Conservas tus cartas.']),
         ...seccion('Criaturas', ['👁️ Vista: te detectan si te ven y estás dentro de su radio.', '🐾 Persecución: detectan a todo el mundo.', 'Van a por quien tenga el camino más corto y atacan si llegan.']),
-        ...seccion('Tablero', ['✨ Brillo dorado: ficha por explorar.', '🔢 Número: ficha conocida (cartas que da).', '✖️ Agotado.', '🔒 Cerrado con candado.', 'El emoji del centro de cada sector indica su actividad.'])
+        ...seccion('Tablero', ['Las paredes van entre casillas: no se cruzan, no se explora ni se golpea a través de ellas.', 'Las puertas están en las paredes: tócalas para ver qué son y abrirlas. Las líneas de puntos separan sectores que se cruzan sin puerta.', 'El agua no se pisa.', '✨ Brillo dorado: ficha por explorar.', '🔢 Número: ficha conocida (cartas que da).', '✖️ Agotado.', '🔒 Cerrado con candado.', 'El emoji del centro de cada sector indica su actividad.'])
       ],
       botones: [{ texto: 'Cerrar', valor: true, clase: 'principal' }]
     });

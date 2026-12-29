@@ -2,7 +2,7 @@
 // Búsqueda por anchura en orden norte, este, sur, oeste. Las figuras bloquean el paso.
 
 import { registrar, emitir, tirar, efectoActivo } from './nucleo.js';
-import { manhattan, hayVision, explorarCriatura, reconstruir, hayPiezaEn, indicePaso, tipoCelda, jugadorEn } from './mapa.js';
+import { manhattan, hayVision, explorarCriatura, reconstruir, hayPiezaEn, pasoEntre, jugadorEn, junto } from './mapa.js';
 import { tieneEquipo, conoceHechizo } from './cartas.js';
 import { danarEstudiante } from './combate.js';
 
@@ -69,15 +69,15 @@ function planMarcha(c, k) {
 
 function adyacenteAtacable(c, k) {
   const { s } = c;
-  const lista = s.jugadores.filter(j => j.activo && manhattan(k, j) === 1);
+  const lista = s.jugadores.filter(j => j.activo && junto(s, c.cat, k, j));
   return lista[0] || null;
 }
 
 // Mueve una casilla (el mago oscuro abre las cerraduras que cruza)
 function paso(c, k, p) {
   const { s, cat } = c;
-  if (k.tipo === 'CRI08' && tipoCelda(cat, p.x, p.y) === 'D') {
-    const i = indicePaso(cat, p.x, p.y);
+  const i = k.tipo === 'CRI08' ? pasoEntre(cat, k, p) : -1;
+  if (i >= 0) {
     if (cat.mapa.pasos[i].tipo === 'cerrada' && !s.pasos[i].abierto) {
       s.pasos[i].abierto = true;
       registrar(c, '🔓 El mago oscuro abre una cerradura al pasar');

@@ -3,7 +3,7 @@
 
 import { registrar, terminar, azarEntero } from '../nucleo.js';
 import { barajar, elegir } from '../azar.js';
-import { sectorDe, esCastillo, centroDe, sueloLibreCercano, alcanzables, hayPiezaEn } from '../mapa.js';
+import { sectorDe, esCastillo, centroDe, sueloLibreCercano, alcanzables, describirPaso } from '../mapa.js';
 import { aparecerReserva, anotarEntrada } from '../combate.js';
 
 const quedan = (s, marca) =>
@@ -117,7 +117,7 @@ const aranas = {
   },
   info(s, cat) {
     const m = s.mision;
-    if (!m.desplegada) return [`🕷️ ${m.oleada} arañas saldrán del bosque la mañana del día ${cat.config.diaInvasion}`, '🏰 Si una sola cruza el umbral del castillo (y = 17), perdéis'];
+    if (!m.desplegada) return [`🕷️ ${m.oleada} arañas saldrán del bosque la mañana del día ${cat.config.diaInvasion}`, '🏰 Si una sola entra en el castillo, perdéis'];
     return [`🕷️ Quedan ${quedan(s, 'invasion')} de ${m.oleada} arañas de la invasión`, '🏰 Que ninguna cruce el umbral del castillo'];
   }
 };
@@ -192,14 +192,13 @@ const castillo = {
     const antes = alcanzables(s, cat, torre);
     const candidatos = cat.mapa.pasos
       .map((p, i) => ({ p, i }))
-      .filter(({ p, i }) => p.tipo === 'abierta' && esCastillo(p.une[0]) && !s.pasos[i].maldito && !hayPiezaEn(s, p.x, p.y));
-    for (const { p, i } of elegir(s.rng, candidatos, candidatos.length)) {
+      .filter(({ p, i }) => p.tipo === 'abierta' && esCastillo(p.une[0]) && !s.pasos[i].maldito);
+    for (const { i } of elegir(s.rng, candidatos, candidatos.length)) {
       s.pasos[i].maldito = true;
       const despues = alcanzables(s, cat, torre);
-      const k = cat.mapa.clave(p.x, p.y);
-      const aisla = [...antes].some(x => x !== k && !despues.has(x));
+      const aisla = [...antes].some(x => !despues.has(x));
       if (!aisla) {
-        registrar(c, `🕯️ La maldición borra el paso de (${p.x}, ${p.y}) hasta el amanecer`, 'mision');
+        registrar(c, `🕯️ La maldición borra el paso ${describirPaso(cat, i)} hasta el amanecer`, 'mision');
         return;
       }
       s.pasos[i].maldito = false;

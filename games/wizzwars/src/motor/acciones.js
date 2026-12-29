@@ -3,7 +3,7 @@
 
 import { fallo, registrar, emitir, jugadorPorId, criaturaPorId, efectoActivo } from './nucleo.js';
 import {
-  manhattan, sectorDe, esExterior, esCastillo, rutaEstudiante, puntoEn, indicePaso, sectorDeActividad, tipoCelda, suelo, hayPiezaEn
+  sectorDe, esExterior, esCastillo, rutaEstudiante, puntoEn, sectorDeActividad, suelo, hayPiezaEn, junto, pasoEntre, distanciaPaso
 } from './mapa.js';
 import { defCarta, quitarCarta, conoceHechizo, recibirCarta } from './cartas.js';
 import { curar, recuperarMagia, robarCriatura, anotarEntrada, danarEstudiante, ponerCriatura } from './combate.js';
@@ -54,9 +54,12 @@ function mover(c, a) {
   for (const p of r.ruta) {
     j.x = p.x;
     j.y = p.y;
-    if (tipoCelda(cat, p.x, p.y) === 'D') emitir(c, { tipo: 'cruzarPaso', jugador: j.id, x: p.x, y: p.y });
-    const pasoPrevio = cat.mapa.pasoPorCelda.get(cat.mapa.clave(previo.x, previo.y));
-    if (pasoPrevio !== undefined && cat.mapa.pasos[pasoPrevio].entrada && esCastillo(sectorDe(cat, p.x, p.y))) emitir(c, { tipo: 'entrarCastillo', jugador: j.id });
+    const i = pasoEntre(cat, previo, p);
+    if (i >= 0) {
+      const paso = cat.mapa.pasos[i];
+      emitir(c, { tipo: 'cruzarPaso', jugador: j.id, paso: i, x: paso.x, y: paso.y });
+      if (paso.entrada && esCastillo(sectorDe(cat, p.x, p.y))) emitir(c, { tipo: 'entrarCastillo', jugador: j.id });
+    }
     const sector = sectorDe(cat, p.x, p.y);
     if (sector && sector !== sectorActual) { anotarEntrada(c, j, sector); sectorActual = sector; }
     previo = p;
@@ -71,7 +74,7 @@ function explorar(c, a) {
   const j = actorDelTurno(c, a);
   const p = defPunto(c, a.punto);
   if (!p) fallo('Ese punto no existe');
-  if (manhattan(j, p) !== 1) fallo('Debes estar en una casilla que comparta lado con el mueble (no en diagonal)');
+  if (!junto(c.s, c.cat, j, p)) fallo('Debes estar en una casilla que comparta lado con el mueble (no en diagonal ni con un muro en medio)');
   validarExploracion(c, a.punto);
   usarInteraccion(c);
   resolverExploracion(c, j, a.punto, 'explorar');
@@ -80,7 +83,7 @@ function explorar(c, a) {
 function actividad(c, a) {
   const { s, cat } = c;
   const j = actorDelTurno(c, a);
-  const sector = sectorDeActividad(cat, j.x, j.y);
+  const sector = sectorDeActividad(s, cat, j.x, j.y);
   if (!sector) fallo('Ponte en el centro de un sector o a su lado para usar su actividad');
   const usados = s.actividadesHoy[j.id] || [];
   if (usados.includes(sector)) fallo('Ya has usado esta actividad hoy');
@@ -111,7 +114,7 @@ function rastrear(c, a) {
   const j = actorDelTurno(c, a);
   const p = defPunto(c, a.punto);
   if (!p) fallo('Ese punto no existe');
-  if (manhattan(j, p) !== 1) fallo('Debes estar al lado del mueble (no en diagonal)');
+  if (!junto(s, c.cat, j, p)) fallo('Debes estar al lado del mueble (no en diagonal ni con un muro en medio)');
   if (s.puntos[a.punto].ficha) fallo('Solo se rastrean puntos agotados');
   if (s.rastreosHoy.includes(a.punto)) fallo('Este punto ya se ha rastreado hoy');
   usarInteraccion(c);
@@ -124,13 +127,13 @@ function rastrear(c, a) {
 function revelarPaso(c, a) {
   const { s, cat } = c;
   const j = actorDelTurno(c, a);
-  const i = indicePaso(cat, a.x, a.y);
-  if (i < 0 || cat.mapa.pasos[i].tipo !== 'secreta' || s.pasos[i].revelado) fallo('Ahí no hay ningún paso secreto oculto');
-  if (manhattan(j, a) !== 1) fallo('Tienes que estar al lado del muro');
+  const i = Number.isInteger(a.paso) ? a.paso : -1;
+  if (i < 0 || i >= cat.mapa.pasos.length || cat.mapa.pasos[i].tipo !== 'secreta' || s.pasos[i].revelado) fallo('Ahí no hay ningún paso secreto oculto');
+  if (distanciaPaso(cat, j, i) !== 1) fallo('Tienes que estar al lado del muro');
   usarInteraccion(c);
   s.pasos[i].revelado = true;
   registrar(c, `🕯️ ${j.nombre} encuentra el paso secreto`);
-  emitir(c, { tipo: 'revelarPaso', jugador: j.id, x: a.x, y: a.y });
+  emitir(c, { tipo: 'revelarPaso', jugador: j.id, paso: i, x: cat.mapa.pasos[i].x, y: cat.mapa.pasos[i].y });
 }
 
 function restaurar(c, a) {
@@ -138,7 +141,7 @@ function restaurar(c, a) {
   const j = actorDelTurno(c, a);
   if (s.mision.id !== 'AVE04') fallo('Esta aventura no tiene espejo que restaurar');
   if (s.mision.fragmentos < 3) fallo('Faltan fragmentos del espejo');
-  if (sectorDeActividad(cat, j.x, j.y) !== cat.config.torre) fallo('Ve al centro de la Torre de Astronomía o a su lado');
+  if (sectorDeActividad(s, cat, j.x, j.y) !== cat.config.torre) fallo('Ve al centro de la Torre de Astronomía o a su lado');
   usarInteraccion(c);
   c.mision.restaurar(c, j);
 }

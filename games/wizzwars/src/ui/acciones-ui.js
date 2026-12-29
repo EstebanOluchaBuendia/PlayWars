@@ -58,7 +58,6 @@ export function infoCelda(ui, s, x, y) {
   const estudiante = s.jugadores.find(a => a.activo && a.x === x && a.y === y);
   const criatura = s.criaturas.find(k => k.x === x && k.y === y);
   const punto = cat.mapa.puntoPorCelda.get(cat.mapa.clave(x, y));
-  const iPaso = cat.mapa.pasoPorCelda.get(cat.mapa.clave(x, y));
   const iCentro = cat.mapa.centros.findIndex(([cx, cy]) => cx === x && cy === y);
 
   // ---------- Qué hay ----------
@@ -90,25 +89,19 @@ export function infoCelda(ui, s, x, y) {
     else lineas.push('✨ Ficha oculta: explórala desde una casilla que comparta lado');
     if (q.candidatoMision(s, punto)) lineas.push('🌙 Aquí podría estar un fragmento del espejo');
   }
-  if (iPaso !== undefined) {
-    const p = cat.mapa.pasos[iPaso];
-    const e = s.pasos[iPaso];
-    const abierto = q.pasoAbierto(s, iPaso);
-    titulo = { camino: 'Paso', abierta: 'Puerta', cerrada: 'Cerradura', secreta: e.revelado ? 'Paso secreto' : 'Muro', agrietado: 'Muro agrietado', nocturna: 'Puerta nocturna' }[p.tipo];
-    if (p.tipo === 'cerrada') lineas.push(abierto ? '🔓 Abierta para siempre' : '🔒 Cerrada: llave, llave maestra o Alohomora');
-    if (p.tipo === 'agrietado') lineas.push(abierto ? '💥 Derribado' : '🧱 Solo Bombarda lo abre (hay un rodeo)');
-    if (p.tipo === 'nocturna') lineas.push(abierto ? '🌙 Abierta (noche y medianoche)' : '🌙 Solo se abre en noche y medianoche');
-    if (p.tipo === 'secreta' && e.revelado) lineas.push('🕯️ Revelado');
-    if (e.maldito) lineas.push('🕯️ Borrado por la maldición hasta el amanecer');
-    if (p.entrada) lineas.push('🏰 Entrada al castillo');
-  }
   if (iCentro >= 0) {
     const lugar = cat.lugarPorSector[iCentro + 1];
     titulo = lugar.lugar;
     lineas.push('🏛️ ' + lugar.actividad);
     if (j && (s.actividadesHoy[j.id] || []).includes(iCentro + 1)) lineas.push(`Ya la ha usado ${j.nombre} hoy`);
   }
-  if (!estudiante && !criatura && !punto && iPaso === undefined && iCentro < 0 && t === '#') lineas.push(cat.mapa.castilloPorCelda[cat.mapa.clave(x, y)] ? 'Muro' : 'Seto');
+  if (!estudiante && !criatura && !punto && iCentro < 0) {
+    const castillo = cat.mapa.castilloPorCelda[cat.mapa.clave(x, y)];
+    if (t === '#') { titulo = castillo ? 'Piedra' : 'Árboles'; lineas.push('No se puede pasar'); }
+    if (t === ',') { titulo = 'Fuera del mapa'; }
+    if (t === '~') lineas.push('🌊 Agua: no se puede pisar, pero se ve a través');
+    if (t === 'm') lineas.push(sector === cat.config.enfermeria ? '🛏️ Una cama: no se puede pisar' : '🪑 Una mesa: no se puede pisar, pero se ve por encima');
+  }
 
   if (!enTurno) return { titulo, lineas, acciones, plan };
 
@@ -125,7 +118,7 @@ export function infoCelda(ui, s, x, y) {
   };
 
   // Mover
-  const libre = !estudiante && !criatura && (t === '.' || t === 'D');
+  const libre = !estudiante && !criatura && t === '.';
   if (libre) {
     const r = q.ruta(s, x, y);
     if (r.ruta) ruta = [{ x: j.x, y: j.y }, ...r.ruta];
@@ -141,16 +134,7 @@ export function infoCelda(ui, s, x, y) {
     lanzarSi(['MAG05'], { punto });
     if (!s.puntos[punto].ficha) anadir('🐾 Rastrear', { tipo: 'rastrear', punto });
   }
-  if (iPaso !== undefined) {
-    const p = cat.mapa.pasos[iPaso];
-    if (p.tipo === 'cerrada') { usarSi(['MAG11', 'MAG19'], { x, y }); lanzarSi(['MAG02'], { x, y }); }
-    if (p.tipo === 'secreta' && !s.pasos[iPaso].revelado) {
-      anadir('🕯️ Buscar el paso secreto (interacción)', { tipo: 'revelarPaso', x, y });
-      lanzarSi(['MAG06'], { x, y });
-    }
-    if (p.tipo === 'agrietado') lanzarSi(['MAG08'], { x, y });
-  }
-  const sectorActividad = q.sectorDeActividad(j.x, j.y);
+  const sectorActividad = q.sectorDeActividad(s, j.x, j.y);
   if (iCentro >= 0 || estudiante === j) {
     const objetivoSector = iCentro >= 0 ? iCentro + 1 : sectorActividad;
     if (objetivoSector && objetivoSector === sectorActividad) {
@@ -175,7 +159,12 @@ export function infoCelda(ui, s, x, y) {
     if (j.objetos.length + j.ayudas.length) acciones.push({ etiqueta: `🎁 Dar un objeto a ${estudiante.nombre}`, elegir: 'objeto', base: { tipo: 'entregar', a: estudiante.id } });
   }
 
-  // Validar cada acción con el motor
+  validar(motor, s, acciones);
+  return { titulo, lineas, acciones, plan, ruta };
+}
+
+// Valida cada acción con el motor (sin aplicarla)
+function validar(motor, s, acciones) {
   for (const a of acciones) {
     if (a.accion) {
       const r = motor.probar(s, a.accion);
@@ -185,7 +174,43 @@ export function infoCelda(ui, s, x, y) {
       a.valida = true;
     }
   }
-  return { titulo, lineas, acciones, plan, ruta };
+}
+
+export const TITULO_PASO = { camino: 'Camino', abierta: 'Puerta', cerrada: 'Cerradura', secreta: 'Paso secreto', agrietado: 'Muro agrietado', nocturna: 'Puerta nocturna' };
+
+// Qué se ve y qué se puede hacer al tocar un paso (las puertas van entre casillas)
+export function infoPaso(ui, s, i) {
+  const { cat, motor } = ui;
+  const q = motor.consultas;
+  const j = jugadorTurno(s);
+  const p = cat.mapa.pasos[i];
+  const e = s.pasos[i];
+  const abierto = q.pasoAbierto(s, i);
+  const oculto = p.tipo === 'secreta' && !e.revelado;
+  const titulo = oculto ? 'Muro' : TITULO_PASO[p.tipo];
+  const lineas = [];
+  const acciones = [];
+  if (!oculto) lineas.push(`Entre ${nombreLugar(cat, p.une[0])} y ${nombreLugar(cat, p.une[1])}`);
+  if (p.tipo === 'cerrada') lineas.push(abierto ? '🔓 Abierta para siempre' : '🔒 Cerrada: llave, llave maestra o Alohomora');
+  if (p.tipo === 'agrietado') lineas.push(abierto ? '💥 Derribado' : '🧱 Solo Bombarda lo abre (hay un rodeo)');
+  if (p.tipo === 'nocturna') lineas.push(abierto ? '🌙 Abierta (noche y medianoche)' : '🌙 Solo se abre en noche y medianoche');
+  if (p.tipo === 'secreta' && e.revelado) lineas.push('🕯️ Revelado');
+  if (e.maldito) lineas.push('🕯️ Borrado por la maldición hasta el amanecer');
+  if (p.entrada && !oculto) lineas.push('🏰 Entrada al castillo');
+  if (!j || s.pendiente || s.resultado) return { titulo, lineas, acciones, paso: i };
+
+  const anadir = (etiqueta, accion) => acciones.push({ etiqueta, accion });
+  const objetivo = { paso: i };
+  for (const h of porTipo(s, j.hechizos)) {
+    const lanzar = h.tipo === 'MAG02' && p.tipo === 'cerrada' || h.tipo === 'MAG06' && p.tipo === 'secreta' || h.tipo === 'MAG08' && p.tipo === 'agrietado';
+    if (lanzar) anadir(`${ICONO_TIPO[cat.magia[h.tipo].tipo]} ${cat.magia[h.tipo].nombre} · ${coste(cat, s, j, h.tipo)}✨`, { tipo: 'lanzar', carta: h.carta, objetivo });
+  }
+  if (p.tipo === 'cerrada') {
+    for (const o of porTipo(s, [...j.objetos, ...j.ayudas])) if (['MAG11', 'MAG19'].includes(o.tipo)) anadir(`🎒 ${cat.magia[o.tipo].nombre}`, { tipo: 'usar', carta: o.carta, objetivo });
+  }
+  if (oculto) anadir('🕯️ Buscar el paso secreto (interacción)', { tipo: 'revelarPaso', paso: i });
+  validar(motor, s, acciones);
+  return { titulo, lineas, acciones, paso: i };
 }
 
 // Objetivos posibles para una carta elegida desde la mochila (modo «apuntar»)
@@ -197,14 +222,15 @@ export function objetivosCarta(ui, s, carta) {
   const base = { tipo: esHechizo ? 'lanzar' : 'usar', carta };
   const candidatos = [];
   const anadir = (x, y, objetivo) => candidatos.push({ x, y, accion: { ...base, objetivo } });
+  const anadirPaso = (i, objetivo) => candidatos.push({ paso: i, accion: { ...base, objetivo } });
   if (OFENSIVOS.includes(tipo)) for (const k of s.criaturas) anadir(k.x, k.y, { criatura: k.id });
-  if (tipo === 'MAG08') cat.mapa.pasos.forEach((p, i) => { if (p.tipo === 'agrietado') anadir(p.x, p.y, { x: p.x, y: p.y }); });
+  if (tipo === 'MAG08') cat.mapa.pasos.forEach((p, i) => { if (p.tipo === 'agrietado') anadirPaso(i, { paso: i }); });
   if (['MAG02', 'MAG11', 'MAG19'].includes(tipo)) {
-    cat.mapa.pasos.forEach(p => { if (p.tipo === 'cerrada') anadir(p.x, p.y, { x: p.x, y: p.y }); });
+    cat.mapa.pasos.forEach((p, i) => { if (p.tipo === 'cerrada') anadirPaso(i, { paso: i }); });
     for (const p of cat.mapa.puntos) if (s.puntos[p.id].cerrado) anadir(p.x, p.y, { punto: p.id });
   }
   if (tipo === 'MAG05') for (const p of cat.mapa.puntos) anadir(p.x, p.y, { punto: p.id });
-  if (tipo === 'MAG06') cat.mapa.pasos.forEach(p => { if (p.tipo === 'secreta') anadir(p.x, p.y, { x: p.x, y: p.y }); });
+  if (tipo === 'MAG06') cat.mapa.pasos.forEach((p, i) => { if (p.tipo === 'secreta') anadirPaso(i, { paso: i }); });
   if (['MAG12', 'MAG13'].includes(tipo)) for (const a of s.jugadores) if (a.activo) anadir(a.x, a.y, { jugador: a.id });
   const validos = candidatos.filter(c => motor.probar(s, c.accion).valida);
   const motivo = !validos.length && candidatos.length ? motor.probar(s, candidatos[0].accion).motivo : null;
