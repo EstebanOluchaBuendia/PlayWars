@@ -3,7 +3,7 @@
 import { registrar, emitir, fallo, efectoActivo, azarEntero } from './nucleo.js';
 import { elegir } from './azar.js';
 import { robarMagia } from './cartas.js';
-import { manhattan, esExterior, esCastillo, esBosque, junto, distanciaPaso, describirPaso } from './mapa.js';
+import { manhattan, esExterior, esCastillo, esBosque, junto, distanciaPaso, describirPaso, aOscuras } from './mapa.js';
 import { nombreSector } from './combate.js';
 
 export const VALOR_TEXTO = ['vacía', 'una carta', 'dos cartas', 'tres cartas'];
@@ -84,6 +84,12 @@ export function reponer(c, n, filtro, origen) {
   return elegidos.length;
 }
 
+// A oscuras (de noche fuera del castillo, o en las mazmorras) solo se explora o rastrea con Lumos.
+export function comprobarLuz(c, p) {
+  const { s, cat } = c;
+  if (aOscuras(s, cat, p.sala) && !(s.turno && s.turno.luz)) fallo('Está a oscuras: lanza Lumos para explorar o rastrear aquí');
+}
+
 // ¿Se puede explorar este punto? (sin modificar nada)
 export function validarExploracion(c, id) {
   const { s } = c;
@@ -114,6 +120,11 @@ export function resolverExploracion(c, j, id, via) {
     exploradores.datos.usado = true;
     extra = 1;
     registrar(c, '🧭 Exploradores: un robo mágico adicional');
+  }
+  // Ficha vacía: polvo mágico (1 de magia o, con la magia llena, 1 corazón)
+  if (retirada && valor === 0) {
+    if (j.magia < j.magiaMax) { j.magia++; registrar(c, `✨ Polvo mágico: ${j.nombre} recupera 1 de magia`); }
+    else if (j.vida < j.vidaMax) { j.vida++; registrar(c, `✨ Polvo mágico: ${j.nombre} recupera 1 corazón`); }
   }
   robarMagia(c, j, valor + extra, 'exploración');
   const tinta = efectoActivo(s, 'EVE25');

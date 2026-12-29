@@ -6,6 +6,7 @@ import { registrar } from '../nucleo.js';
 import { esExterior, esBosque } from '../mapa.js';
 import { robarMagia } from '../cartas.js';
 import { curar, recuperarMagia } from '../combate.js';
+import { sumarCopa } from './copa.js';
 
 const NOCHE = 2; // noche y medianoche
 const MEDIANOCHE = 3;
@@ -122,6 +123,7 @@ export function escucharSecundaria(c, hecho) {
   s.secundaria = null;
   registrar(c, `✅ Secundaria completada: ${def.nombre}. Premio para ${j.nombre}: ${def.premio}`, 'secundaria');
   c.hechos.push({ tipo: 'secundariaCompletada', id, jugador: j.id });
+  if (cat.config.copa) sumarCopa(c, j.id, cat.config.copa.secundaria);
   PREMIOS[def.premio](c, j);
   publicarSecundaria(c);
 }

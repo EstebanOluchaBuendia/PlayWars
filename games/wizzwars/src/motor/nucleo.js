@@ -23,10 +23,21 @@ export function registrar(c, texto, tipo = 'info') {
   s.registro.push({ n: s.registro.length + 1, dia: s.dia, fase: s.fase, texto, tipo });
 }
 
-// Hecho público: se guarda para la interfaz y lo escuchan misión y secundaria una sola vez.
+// Reglas de esta partida: duración (días y plazos) y dificultad, elegidas al prepararla.
+export function reglas(c) {
+  const { s, cat } = c;
+  const r = s.reglas || {};
+  const duracion = cat.config.duraciones[r.duracion] ? r.duracion : 'normal';
+  const dificultad = cat.config.dificultades[r.dificultad] ? r.dificultad : 'normal';
+  const d = cat.config.duraciones[duracion], f = cat.config.dificultades[dificultad];
+  return { ...d, ...f, duracion, dificultad, nombreDuracion: d.nombre, nombreDificultad: f.nombre };
+}
+
+// Hecho público: se guarda para la interfaz y lo escuchan copa, misión y secundaria una sola vez.
 export function emitir(c, hecho) {
   c.hechos.push(hecho);
   if (c.s.resultado) return;
+  if (c.escucharCopa) c.escucharCopa(c, hecho);
   if (c.escucharSecundaria) c.escucharSecundaria(c, hecho);
   if (c.escucharMision) c.escucharMision(c, hecho);
 }

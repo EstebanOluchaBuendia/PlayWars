@@ -7,7 +7,8 @@ import * as guardado from '../persistencia.js';
 import { SECUNDARIAS } from '../motor/efectos/secundarias.js';
 import { crearTablero } from './tablero.js';
 import { el, preguntar, confirmar, elegirVarios, elegirUno, avisar } from './dialogos.js';
-import { infoCelda, infoPaso, objetivosCarta, modoCarta, jugadorTurno, describirPunto, nombreLugar, ICONO_FASE } from './acciones-ui.js';
+import { infoCelda, infoPaso, objetivosCarta, modoCarta, jugadorTurno, describirPunto, nombreLugar, ICONO_FASE, conPareja } from './acciones-ui.js';
+import { clasificacionCopa } from '../motor/efectos/copa.js';
 import { cartaEl, huecoEl, animarRobo, retirar, repartir } from './cartas-ui.js';
 
 const $ = id => document.getElementById(id);
@@ -20,9 +21,24 @@ export async function iniciar() {
     $('aviso-carga').textContent = 'No se pudieron cargar los datos del juego. Ábrelo desde GitHub Pages o desde un servidor local (por ejemplo: python -m http.server).';
     return;
   }
-  const cat = crearCatalogo(datos);
-  const motor = crearMotor(cat);
-  const ui = { cat, motor };
+  // Un catálogo y un motor por mapa; la partida en curso decide cuál se usa
+  const juegos = Object.fromEntries((datos.configuracion.mapas || [{ id: 'castillo', archivo: 'mapa' }]).map(m => {
+    const c = crearCatalogo(datos, m.archivo);
+    return [m.id, { cat: c, motor: crearMotor(c) }];
+  }));
+  let { cat, motor } = juegos.castillo || Object.values(juegos)[0];
+  const ui = { cat, motor, pareja: null };
+  const juegoDe = s => Object.values(juegos).find(g => s && g.cat.mapa.huella === s.mapa) || null;
+  // Valida partidas guardadas de cualquier mapa
+  const validador = { validar: s => { const g = juegoDe(s); return g ? g.motor.validar(s) : ['La partida es de un mapa que no existe']; } };
+  function usarJuego(g) {
+    cat = g.cat;
+    motor = g.motor;
+    ui.cat = cat;
+    ui.motor = motor;
+    ui.pareja = null;
+    if (tablero) tablero.cambiarMapa({ cat, consultas: motor.consultas });
+  }
   const casas = Object.fromEntries(cat.config.casas.map(c => [c.id, c]));
   const colorCasa = id => (casas[id] || cat.config.casas[0]).color;
 
@@ -46,7 +62,7 @@ export async function iniciar() {
 
   function irPortada() {
     mostrarPantalla('portada');
-    const auto = guardado.leerAuto(motor);
+    const auto = guardado.leerAuto(validador);
     const continuar = $('btn-continuar');
     continuar.hidden = !auto || !!auto.estado.resultado;
     continuar.onclick = () => cargarEstado(auto.estado);
@@ -57,10 +73,32 @@ export async function iniciar() {
   $('btn-reglas').onclick = () => dialogoReglas();
 
   // ---------- Preparación ----------
-  const prep = { jugadores: [{ nombre: '', casa: 'roja' }, { nombre: '', casa: 'azul' }] };
+  const prep = { jugadores: [{ nombre: '', casa: 'roja' }, { nombre: '', casa: 'azul' }], dificultad: 'normal', duracion: 'normal', mapa: 'castillo' };
+
+  // Selector de opciones de la partida (dificultad, duración y mapa)
+  function opcionesPrep(id, lista, clave) {
+    const sel = $(id);
+    sel.replaceChildren(...lista.map(([valor, texto]) => el('option', { value: valor, texto })));
+    sel.value = prep[clave];
+    sel.onchange = () => { prep[clave] = sel.value; explicarModos(); };
+  }
+
+  function explicarModos() {
+    const config = cat.config;
+    const textos = {
+      facil: 'Fácil: el dragón llega solo la tarde del penúltimo día, hay menos dementores y arañas, el espejo da más pistas, Nico tiene un día más y las criaturas del anochecer empiezan el día 2.',
+      normal: 'Normal: al dragón hay que buscarlo rastreando muebles vacíos y en las mazmorras hasta que salga.'
+    };
+    const mapa = (config.mapas || []).find(m => m.id === prep.mapa);
+    $('explica-modos').textContent = `${textos[prep.dificultad] || ''} ${mapa ? mapa.nombre + ': ' + mapa.descripcion + '.' : ''}`;
+  }
 
   function irPreparacion() {
     mostrarPantalla('preparacion');
+    opcionesPrep('dificultad', Object.entries(cat.config.dificultades).map(([k, v]) => [k, v.nombre]), 'dificultad');
+    opcionesPrep('duracion', Object.entries(cat.config.duraciones).map(([k, v]) => [k, v.nombre]), 'duracion');
+    opcionesPrep('mapa', (cat.config.mapas || []).map(m => [m.id, m.nombre]), 'mapa');
+    explicarModos();
     $('semilla').value = Math.random().toString(36).slice(2, 8);
     const sel = $('aventura');
     sel.replaceChildren(el('option', { value: '', texto: 'Al azar' }), ...cat.listaAventuras.map(a => el('option', { value: a.id, texto: a.nombre })));
@@ -95,13 +133,16 @@ export async function iniciar() {
     const prueba = $('modo-prueba').open;
     const opciones = {
       jugadores: prep.jugadores.map(j => ({ nombre: j.nombre.trim(), casa: j.casa })),
+      dificultad: prep.dificultad,
+      duracion: prep.duracion,
       semilla: prueba ? ($('semilla').value.trim() || 'wizzwars') : Math.random().toString(36).slice(2, 10),
       prueba
     };
     if (prueba && $('aventura').value) opciones.aventura = $('aventura').value;
     if (prueba && $('posicion-dragon').value) opciones.posicionDragon = Number($('posicion-dragon').value);
-    const actual = guardado.leerAuto(motor);
+    const actual = guardado.leerAuto(validador);
     if (actual && !actual.estado.resultado && !(await confirmar('Nueva partida', 'Hay una partida a medias guardada en este dispositivo. Si empiezas otra, se sustituirá (las ranuras de guardado no se tocan).', 'Empezar'))) return;
+    usarJuego(juegos[prep.mapa] || juegos.castillo);
     const { estado: nuevo } = motor.nuevaPartida(opciones);
     historial = [];
     turnoMostrado = null;
@@ -123,7 +164,8 @@ export async function iniciar() {
         el('blockquote', { texto: `«${a.historia}»` }),
         el('p', {}, el('b', { texto: '🏆 Victoria: ' }), a.victoria),
         el('p', {}, el('b', { texto: '💀 Derrota: ' }), a.derrota),
-        el('p', {}, el('b', { texto: '📋 Preparación: ' }), a['preparación']),
+        el('ul', { clase: 'info-mision' }, motor.consultas.infoMision(estado).map(t => el('li', { texto: t }))),
+        el('p', { clase: 'nota', texto: `⚙️ ${modos()}` }),
         sec ? el('p', {}, el('b', { texto: '📜 Secundaria: ' }), `${sec.nombre} — ${sec.objetivo} (premio: ${sec.premio})`) : null
       ],
       botones: [{ texto: '¡A jugar!', valor: true, clase: 'principal' }]
@@ -131,11 +173,17 @@ export async function iniciar() {
   }
 
   // ---------- Juego ----------
+  // Dificultad, duración y mapa de la partida en curso
+  function modos() {
+    const r = motor.consultas.reglas(estado);
+    return `${r.nombreDificultad} · ${r.nombreDuracion} · ${cat.mapa.nombre}`;
+  }
+
   function entrarJuego() {
     mostrarPantalla('juego');
     if (!tablero) {
       tablero = crearTablero($('lienzo'), { cat, consultas: motor.consultas, colorCasa, alTocar: tocar });
-    }
+    } else tablero.cambiarMapa({ cat, consultas: motor.consultas });
     seleccion = null;
     manoDe = null;
     apuntando = null;
@@ -149,7 +197,9 @@ export async function iniciar() {
   }
 
   function cargarEstado(s) {
-    estado = s;
+    const g = juegoDe(s);
+    if (g) usarJuego(g);
+    estado = motor.completar(s);
     historial = [];
     turnoMostrado = s.turno ? s.ronda + '-' + s.turno.jugador : null;
     guardado.guardarAuto(estado);
@@ -207,9 +257,10 @@ export async function iniciar() {
   }
 
   async function relevo(j) {
+    ui.pareja = null;
     const t = estado.turno;
-    const extra = t.inicial - t.dado - 3;
-    const tirada = `🎲 ${t.dado} + 3${extra ? (extra > 0 ? ' + ' + extra : ' − ' + -extra) : ''} = ${t.inicial} pasos`;
+    const extra = t.inicial - t.dado - cat.config.pasosBase;
+    const tirada = `🎲 ${t.dado} + ${cat.config.pasosBase}${extra ? (extra > 0 ? ' + ' + extra : ' − ' + -extra) : ''} = ${t.inicial} pasos`;
     if (estado.jugadores.length > 1) {
       await preguntar({
         titulo: `Turno de ${j.nombre}`,
@@ -313,7 +364,8 @@ export async function iniciar() {
           el('li', { texto: `🔍 ${estado.estadisticas.exploraciones} exploraciones` }),
           el('li', { texto: `🃏 ${estado.estadisticas.robosIntentados} robos mágicos (${estado.estadisticas.robosOmitidos} omitidos)` }),
           el('li', { texto: `💥 ${derrotadas} criaturas derrotadas o expulsadas` }),
-          el('li', { texto: `📜 ${estado.secundariasHechas.length} secundarias completadas` }))
+          el('li', { texto: `📜 ${estado.secundariasHechas.length} secundarias completadas` })),
+        ...copaNodos()
       ],
       botones: [{ texto: 'Ver el tablero', valor: 'tablero' }, { texto: 'Exportar registro', valor: 'registro' }, { texto: 'Nueva partida', valor: 'nueva', clase: 'principal' }]
     });
@@ -399,7 +451,7 @@ export async function iniciar() {
   async function elegirAliado(j) {
     const otros = estado.jugadores.filter(a => a.id !== j.id);
     if (!otros.length) { avisar('No hay más estudiantes', 'error'); return null; }
-    return elegirUno({ titulo: '¿Para quién?', opciones: otros.map(a => ({ valor: a.id, titulo: `${a.nombre}${a.activo ? '' : ' (fuera hasta el amanecer)'}` })) });
+    return elegirUno({ titulo: '¿Para quién?', opciones: otros.map(a => ({ valor: a.id, titulo: `${a.nombre}${a.activo ? '' : ' (fuera hasta la próxima ronda)'}` })) });
   }
 
   async function resolverEleccion(a) {
@@ -447,7 +499,7 @@ export async function iniciar() {
     } else if (modo === 'envio') {
       resolverEleccion({ elegir: 'envio', base: { tipo: 'usar', carta } });
     } else if (modo === 'directo') {
-      aplicar({ tipo: base, carta });
+      aplicar(conPareja(ui, { tipo: base, carta }));
     } else if (modo === 'reaccion') {
       avisar('Protego se usa cuando una criatura te ataca: te lo preguntaremos en ese momento', 'info');
     } else {
@@ -461,8 +513,8 @@ export async function iniciar() {
     const a = cat.aventuras[estado.mision.id];
     $('mision-nombre').textContent = a.nombre;
     $('mision-objetivo').textContent = a.victoria;
-    $('reloj').textContent = `Día ${estado.dia} · ${ICONO_FASE[estado.fase]} ${cat.config.fases[estado.fase]}`;
-    $('reloj').classList.toggle('noche', estado.fase >= 2);
+    pintarReloj();
+    revisarPareja();
     $('btn-prueba').hidden = !estado.prueba;
     if (tablero) {
       tablero.actualizar(estado);
@@ -472,6 +524,51 @@ export async function iniciar() {
     pintarTurno();
     pintarManos();
     pintarCajon();
+  }
+
+  // ---------- Calendario: los días de la partida con sus cuatro rondas ----------
+  // Marca el día límite de la aventura y la ronda en que llega su amenaza.
+  function diasPartida() {
+    const r = motor.consultas.reglas(estado);
+    const m = estado.mision;
+    const limite = { AVE01: r.diaLimiteDragon, AVE02: r.diaLimiteDementores, AVE04: r.diaLimiteCastillo, AVE05: r.diaLimiteRescate + r.rescateDiasExtra }[m.id] || r.dias;
+    const hito = m.id === 'AVE02' ? [r.diaDementores, 2] : m.id === 'AVE03' ? [r.diaInvasion, 0] : m.id === 'AVE01' && m.fijo ? [r.diaLimiteDragon - 1, cat.config.faseDragonFijo] : null;
+    return { limite, total: Math.max(limite, r.dias, estado.dia), hito };
+  }
+
+  function pintarReloj() {
+    const reloj = $('reloj');
+    const { limite, total, hito } = diasPartida();
+    reloj.classList.toggle('noche', estado.fase >= 2);
+    reloj.title = `Día ${estado.dia} de ${limite}`;
+    reloj.replaceChildren(
+      el('span', { clase: 'reloj-texto', texto: `Día ${estado.dia}/${limite} · ${ICONO_FASE[estado.fase]} ${cat.config.fases[estado.fase]}` }),
+      el('span', { clase: 'calendario', 'aria-hidden': 'true' }, Array.from({ length: total }, (_, i) => {
+        const dia = i + 1;
+        return el('span', { clase: 'cal-dia' + (dia === limite ? ' limite' : '') + (dia === estado.dia ? ' hoy' : '') },
+          Array.from({ length: 4 }, (_, f) => {
+            const pasada = dia < estado.dia || (dia === estado.dia && f < estado.fase);
+            const ahora = dia === estado.dia && f === estado.fase;
+            const marca = hito && hito[0] === dia && hito[1] === f;
+            return el('span', { clase: 'cal-fase' + (pasada ? ' pasada' : '') + (ahora ? ' ahora' : '') + (marca ? ' hito' : '') + (f >= 2 ? ' nocturna' : '') });
+          }));
+      })));
+  }
+
+  // El pago en pareja solo vale mientras el compañero siga al lado y con magia
+  function revisarPareja() {
+    if (!ui.pareja) return;
+    const j = jugadorTurno(estado);
+    const a = estado.jugadores.find(x => x.id === ui.pareja);
+    if (!j || !a || !a.activo || a.magia < 1 || !motor.consultas.junto(estado, j, a)) ui.pareja = null;
+  }
+
+  function copaNodos() {
+    const lista = clasificacionCopa(estado, cat);
+    if (lista.length < 2) return [];
+    return [el('h4', { texto: '🏆 Copa de las casas' }),
+      el('ol', { clase: 'copa' }, lista.map(k => el('li', { estilo: { '--c': k.color } }, el('span', { clase: 'chip-casa' }), `${k.nombre}: ${k.puntos} puntos`))),
+      el('p', { clase: 'nota', texto: 'Explorar suma 1, vencer criaturas suma su botín y cada secundaria, 2. La victoria sigue siendo de todo el equipo.' })];
   }
 
   function capas() {
@@ -545,15 +642,33 @@ export async function iniciar() {
       return;
     }
     const t = estado.turno;
+    const casa = casas[j.casa];
+    const extras = [];
+    if (j.casa === 'verde') {
+      const usada = (j.usos || {}).impulso === estado.dia;
+      extras.push(el('button', { type: 'button', clase: 'boton pequeno', disabled: usada || !!decidiendo, title: casa.habilidad, texto: usada ? '🍃 Astucia usada hoy' : '🍃 Astucia: +2 pasos', alClick: () => aplicar({ tipo: 'impulso' }) }));
+    }
+    for (const a of estado.jugadores) {
+      if (a.id === j.id || !a.activo || a.magia < 1 || !motor.consultas.junto(estado, j, a)) continue;
+      const activo = ui.pareja === a.id;
+      extras.push(el('button', {
+        type: 'button', clase: 'boton pequeno' + (activo ? ' activo' : ''), 'aria-pressed': String(activo),
+        title: 'Tu compañero pone la mitad de la magia de tus hechizos (redondeando hacia abajo)',
+        texto: activo ? `👫 En pareja con ${a.nombre} ✓` : `👫 Pagar en pareja con ${a.nombre}`,
+        alClick: () => { ui.pareja = activo ? null : a.id; seleccion = null; render(); }
+      }));
+    }
     caja.replaceChildren(
       el('div', { clase: 'quien', estilo: { '--c': colorCasa(j.casa) } },
         el('span', { clase: 'chip-casa' }),
         el('b', { texto: j.nombre }),
-        el('small', { texto: casas[j.casa] ? casas[j.casa].nombre : '' })),
+        el('small', { texto: casa ? `${casa.nombre} · ${casa.nombreHabilidad}` : '', title: casa ? casa.habilidad : '' })),
       el('div', { clase: 'recursos' }, corazones(j), cartasMagia(j)),
       el('div', { clase: 'estado-turno' },
         el('span', { clase: 'pasos', texto: `👣 ${t.movimiento} ${t.movimiento === 1 ? 'paso' : 'pasos'}` }),
-        el('span', { clase: 'interaccion' + (t.interaccion ? '' : ' usada'), texto: t.interaccion ? '✋ Interacción disponible' : '✋ Interacción usada' })),
+        el('span', { clase: 'interaccion' + (t.interaccion ? '' : ' usada'), texto: t.interaccion ? '✋ Interacción disponible' : '✋ Interacción usada' }),
+        t.luz ? el('span', { clase: 'luz', texto: '💡 Con luz' }) : null),
+      extras.length ? el('div', { clase: 'botones-casa' }, extras) : null,
       el('div', { clase: 'botones-turno' },
         el('button', { type: 'button', clase: 'boton', texto: '◎ Centrar', alClick: centrarEnTurno }),
         el('button', { type: 'button', clase: 'boton principal', texto: '⏹ Terminar turno', alClick: terminarTurno }))
@@ -737,7 +852,9 @@ export async function iniciar() {
       el('p', { clase: 'lema', texto: `«${a.historia}»` }),
       el('p', {}, el('b', { texto: '🏆 ' }), a.victoria),
       el('p', {}, el('b', { texto: '💀 ' }), a.derrota),
-      el('ul', { clase: 'info-mision' }, motor.consultas.infoMision(estado).map(t => el('li', { texto: t })))
+      el('ul', { clase: 'info-mision' }, motor.consultas.infoMision(estado).map(t => el('li', { texto: t }))),
+      el('p', { clase: 'nota', texto: `⚙️ ${modos()}` }),
+      ...copaNodos()
     ];
     nodos.push(el('h4', { texto: '⏳ Efectos activos' }));
     if (estado.efectos.length) {
@@ -758,7 +875,8 @@ export async function iniciar() {
     if (estado.prueba && revelar) {
       const m = estado.mision;
       const secretos = [];
-      if (m.id === 'AVE01') secretos.push(`Dragón en la posición ${m.posicion} del mazo de criaturas (${estado.mazoCriaturas.indexOf('KD') + 1 || 'fuera'})`);
+      if (m.id === 'AVE01') secretos.push(m.fijo ? 'Dragón fijo: llega solo la tarde del penúltimo día' : `Dragón en la posición ${m.posicion} del mazo de criaturas (${estado.mazoCriaturas.indexOf('KD') + 1 || 'fuera'})`);
+      if (m.id === 'AVE05' && !m.encontrado) secretos.push(`Nico está en: ${describirPunto(cat, m.escondite)}`);
       if (m.id === 'AVE04') m.grupos.forEach(g => secretos.push(`Fragmento: ${describirPunto(cat, g.fragmento)}${g.encontrado ? ' (encontrado)' : ''}`));
       secretos.push('Próximos acontecimientos: ' + estado.mazoEventos.slice(0, 3).map(id => cat.eventos[id].nombre).join(', '));
       secretos.push('Próximas cartas: ' + estado.mazoMagia.slice(0, 3).map(k => cat.magia[estado.cartas[k]].nombre).join(', '));
@@ -775,7 +893,7 @@ export async function iniciar() {
     el('span', { clase: 'chip-casa' }),
     el('span', { clase: 'fila-estudiante-texto' },
       el('b', { texto: j.nombre + (estado.turno && estado.turno.jugador === j.id ? ' · su turno' : '') }),
-      el('small', { texto: j.activo ? `${nombreLugar(cat, motor.consultas.sectorDe(j.x, j.y))} · ❤️ ${j.vida}/${j.vidaMax} · ✨ ${j.magia}/${j.magiaMax}` : '☠️ Fuera hasta el amanecer' }),
+      el('small', { texto: j.activo ? `${nombreLugar(cat, motor.consultas.sectorDe(j.x, j.y))} · ❤️ ${j.vida}/${j.vidaMax} · ✨ ${j.magia}/${j.magiaMax}` : '☠️ Fuera hasta la próxima ronda' }),
       el('small', { texto: `⚡ ${j.hechizos.length} hechizos · 🎒 ${j.objetos.length} · 🤝 ${j.ayudas.length} · ✨ ${j.mejoras.length} mejoras` }))));
   }
 
@@ -825,7 +943,7 @@ export async function iniciar() {
   }
 
   async function dialogoGuardar() {
-    const ranuras = guardado.leerRanuras(motor);
+    const ranuras = guardado.leerRanuras(validador);
     const n = await elegirUno({
       titulo: '💾 Guardar en una ranura',
       explicacion: 'La partida ya se guarda sola tras cada acción. Las ranuras sirven para conservar copias.',
@@ -837,8 +955,8 @@ export async function iniciar() {
   }
 
   async function dialogoCargar() {
-    const auto = guardado.leerAuto(motor);
-    const ranuras = guardado.leerRanuras(motor);
+    const auto = guardado.leerAuto(validador);
+    const ranuras = guardado.leerRanuras(validador);
     const opciones = [
       ...(auto ? [{ valor: 'auto', titulo: `⏱️ Última partida: ${resumen(auto.estado)}` }] : []),
       ...ranuras.map(r => ({ valor: r.n, titulo: `Ranura ${r.n}: ${r.guardado ? r.guardado.resumen : 'vacía'}`, desactivado: !r.guardado })),
@@ -856,7 +974,7 @@ export async function iniciar() {
     const archivo = e.target.files[0];
     e.target.value = '';
     if (!archivo) return;
-    const r = await guardado.importar(archivo, motor);
+    const r = await guardado.importar(archivo, validador);
     if (r.errores) {
       await preguntar({ titulo: 'No se pudo importar', cuerpo: [el('p', { texto: 'No se ha cambiado nada. Problemas encontrados:' }), el('ul', {}, r.errores.slice(0, 6).map(t => el('li', { texto: t })))] });
       return;
@@ -872,16 +990,20 @@ export async function iniciar() {
       titulo: '📖 Cómo se juega',
       clase: 'dialogo-reglas',
       cuerpo: [
-        el('p', { texto: 'Cooperativo de 1 a 6 estudiantes. Una aventura al azar: se gana al resolverla.' }),
+        el('p', { texto: 'Cooperativo de 1 a 6 estudiantes. Una aventura al azar entre cinco: se gana al resolverla. Antes de empezar se elige la dificultad (fácil o normal), la duración (5 o 3 días) y el mapa.' }),
         ...seccion('El día', ['Cuatro rondas: mañana, tarde, noche y medianoche.', 'En cada ronda actúa cada estudiante una vez y después las criaturas.', 'Hay un acontecimiento al amanecer y otro al anochecer.', 'Al amanecer se recupera toda la magia; la vida no se recupera sola.']),
         ...seccion('Tu turno', [
-          'Se endereza una carta de magia y tiras 1D6 + 3 pasos. Muévete en horizontal o vertical, antes y después de otras acciones.',
+          'Se endereza una carta de magia y tiras 1D6 + 4 pasos. Muévete en horizontal o vertical, antes y después de otras acciones.',
           'Puedes atravesar compañeros, nunca criaturas, y debes terminar en una casilla libre.',
           'Una interacción: explorar un mueble que comparta lado contigo, usar la actividad de un sector (desde su centro o a su lado, una vez al día), descansar (+2 vida o +2 magia) o rastrear un punto agotado.',
-          'Gratis: lanzar hechizos pagando magia, usar objetos, abrir cerraduras, dar objetos a quien esté a tu lado y tirar cartas.'
+          'Gratis: lanzar hechizos pagando magia, usar objetos, abrir cerraduras, dar objetos a quien esté a tu lado y tirar cartas.',
+          '👫 En pareja: si un compañero está a tu lado, puede poner la mitad de la magia de tu hechizo (redondeando hacia abajo).',
+          '✨ Ficha vacía: polvo mágico. Recuperas 1 de magia o, si la tienes llena, 1 corazón.'
         ]),
-        ...seccion('Combate', ['Los hechizos necesitan alcance (se cuentan las casillas en horizontal y en vertical, sin diagonales) y línea de visión.', 'Muros, muebles y puertas cerradas tapan la vista; las figuras, el agua y las mesas no.', 'Protego es una reacción: se usa cuando una criatura te ataca, fuera de tu turno.', 'A cero de vida sales del tablero hasta el siguiente amanecer, cuando vuelves a la enfermería con toda la vida. Conservas tus cartas.']),
-        ...seccion('Criaturas', ['👁️ Vista: te detectan si te ven y estás dentro de su radio.', '🐾 Persecución: detectan a todo el mundo.', 'Van a por quien tenga el camino más corto y atacan si llegan.']),
+        ...seccion('Casas', cat.config.casas.map(k => `${k.nombre} (${k.nombreHabilidad}): ${k.habilidad}.`).concat('🏆 Copa de las casas: explorar suma 1 punto, vencer criaturas suma su botín y cada secundaria, 2. Es un reto extra: la victoria es de todo el equipo.')),
+        ...seccion('Noche y oscuridad', ['🌑 De noche y a medianoche los lugares de fuera están a oscuras; las Mazmorras, siempre.', 'A oscuras no se puede explorar ni rastrear sin Lumos (1 de magia: luz hasta el final de tu turno).', '🌙 Al anochecer llegan criaturas a lugares donde no hay nadie: una por cada dos estudiantes. Nunca traen al dragón.']),
+        ...seccion('Combate', ['Los hechizos necesitan alcance (se cuentan las casillas en horizontal y en vertical, sin diagonales) y línea de visión.', 'Muros, muebles y puertas cerradas tapan la vista; las figuras, el agua y las mesas no.', 'Protego es una reacción: se usa cuando una criatura te ataca, fuera de tu turno.', 'A cero de vida sales del tablero. Vuelves al empezar la ronda siguiente, en la enfermería y con media vida. Conservas tus cartas.']),
+        ...seccion('Criaturas', ['👁️ Vista: te detectan si te ven y estás dentro de su radio.', '🐾 Persecución: detectan a todo el mundo.', 'Van a por quien tenga el camino más corto y atacan si llegan.', '👣 Si no ven a nadie, deambulan 2 pasos hacia el estudiante más cercano (sin atacar). La capa te esconde.', '🧱 El troll derrumba las puertas por las que pasa; Reparo las arregla.', '🦅🦄 Criaturas amigas: el hipogrifo ataca y el unicornio cura. Acompañan hasta el amanecer a quien tenga menos vida.']),
         ...seccion('Tablero', ['Las paredes van entre casillas: no se cruzan, no se explora ni se golpea a través de ellas.', 'Las puertas están en las paredes: tócalas para ver qué son y abrirlas. Las líneas de puntos separan sectores que se cruzan sin puerta.', 'El agua no se pisa.', '✨ Brillo dorado: ficha por explorar.', '🔢 Número: ficha conocida (cartas que da).', '✖️ Agotado.', '🔒 Cerrado con candado.', 'El emoji del centro de cada sector indica su actividad.'])
       ],
       botones: [{ texto: 'Cerrar', valor: true, clase: 'principal' }]

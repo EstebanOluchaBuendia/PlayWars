@@ -5,7 +5,10 @@
 // El estado de entrada nunca se modifica.
 
 import { crearContexto, ErrorRegla, FinPartida } from './nucleo.js';
-import { estadoVacio, prepararMesa, validarEstado, VERSION } from './partida.js';
+import { estadoVacio, prepararMesa, validarEstado, completarEstado, VERSION } from './partida.js';
+import { escucharCopa } from './efectos/copa.js';
+import { aOscuras } from './mapa.js';
+import { reglas } from './nucleo.js';
 import { procesar } from './flujo.js';
 import { ACCIONES } from './acciones.js';
 import { AVENTURAS } from './efectos/aventuras.js';
@@ -24,6 +27,7 @@ export function crearMotor(cat) {
     const mision = AVENTURAS[s.mision.id];
     return crearContexto(s, cat, {
       mision,
+      escucharCopa,
       escucharSecundaria,
       escucharMision: (c, h) => { if (mision.escuchar) mision.escuchar(c, h); },
       candidatoMision: mision.candidato ? (c, p) => mision.candidato(c, p) : null
@@ -31,7 +35,7 @@ export function crearMotor(cat) {
   }
 
   function ejecutar(estado, fn) {
-    const s = copiar(estado);
+    const s = completarEstado(cat, copiar(estado));
     const c = contexto(s);
     try {
       fn(c);
@@ -104,6 +108,8 @@ export function crearMotor(cat) {
     vePaso: (s, desde, i) => vePaso(s, cat, desde, i),
     pasosJunto: (x, y) => pasosJunto(cat, x, y),
     pasoAbierto: (s, i) => pasoAbierto(s, cat, i),
+    aOscuras: (s, sector) => aOscuras(s, cat, sector),
+    reglas: s => reglas(contexto(s)),
     manhattan
   };
 
@@ -121,6 +127,7 @@ export function crearMotor(cat) {
   return {
     cat, VERSION, nuevaPartida, aplicar, probar, consultas, cobertura,
     validar: s => validarEstado(cat, s),
+    completar: s => completarEstado(cat, s),
     _interno: { contexto, procesar, ejecutar }
   };
 }

@@ -6,7 +6,8 @@
 import { fallo, registrar, emitir, criaturaPorId, jugadorPorId, efectoActivo } from '../nucleo.js';
 import { manhattan, hayVision, sectorDe, criaturaPuedeIr, hayPiezaEn, junto, distanciaPaso, vePaso } from '../mapa.js';
 import { impactar, expulsarCriatura, curar, recuperarMagia, viajar, defCriatura, nombreSector } from '../combate.js';
-import { prepararApertura, validarExploracion, resolverExploracion, candidatosMirar, defPunto, AMBITOS } from '../exploracion.js';
+import { prepararApertura, validarExploracion, resolverExploracion, candidatosMirar, defPunto, AMBITOS, comprobarLuz } from '../exploracion.js';
+import { describirPaso } from '../mapa.js';
 import { quitarCarta } from '../cartas.js';
 
 const OFENSIVOS = new Set(['MAG01', 'MAG03', 'MAG07', 'MAG08', 'MAG09', 'MAG10']);
@@ -63,6 +64,7 @@ function accio(c, j, objetivo, def) {
   if (!p) fallo('Ese punto no existe');
   objetivoCasilla(c, j, p, def);
   validarExploracion(c, objetivo.punto);
+  comprobarLuz(c, p);
   return () => {
     c.s.turno.interaccion = false;
     resolverExploracion(c, j, objetivo.punto, 'Accio');
@@ -142,6 +144,32 @@ function patronum(c, j, objetivo, def) {
   return () => { expulsarCriatura(c, k, j); return {}; };
 }
 
+// Lumos: luz hasta el final del turno para explorar y rastrear a oscuras
+function lumos(c, j) {
+  if (c.s.turno.luz) fallo('Ya tienes luz este turno');
+  return () => {
+    c.s.turno.luz = true;
+    registrar(c, `💡 ${j.nombre} enciende Lumos: puede explorar y rastrear a oscuras este turno`);
+    return {};
+  };
+}
+
+// Reparo: arregla una puerta que el troll ha dejado en escombros
+function reparo(c, j, objetivo, def) {
+  const { s, cat } = c;
+  const i = objetivo && Number.isInteger(objetivo.paso) ? objetivo.paso : -1;
+  if (i < 0 || i >= cat.mapa.pasos.length || !s.pasos[i].roto) fallo('Reparo solo arregla puertas derrumbadas');
+  const alcance = alcanceDe(c, def);
+  if (distanciaPaso(cat, j, i) > alcance) fallo(`Fuera de alcance: ${def.nombre} llega a ${alcance} pasos`);
+  if (!vePaso(s, cat, j, i)) fallo('No tienes línea de visión');
+  return () => {
+    s.pasos[i].roto = false;
+    registrar(c, `🔧 ${j.nombre} arregla la puerta ${describirPaso(cat, i)}`);
+    emitir(c, { tipo: 'reparar', jugador: j.id, paso: i, x: cat.mapa.pasos[i].x, y: cat.mapa.pasos[i].y });
+    return {};
+  };
+}
+
 // ---------- Objetos y ayudas ----------
 
 function objetivoAliado(c, j, objetivo, alcance) {
@@ -195,7 +223,11 @@ export function prepararEnvio(c, j, carta, aliadoId, { adyacente, excluir = null
   if (!j.objetos.includes(carta) && !j.ayudas.includes(carta)) fallo('No tienes ese objeto');
   const a = jugadorPorId(c.s, aliadoId);
   if (!a || a.id === j.id) fallo('Elige a otro estudiante');
-  if (adyacente && (!a.activo || !junto(c.s, c.cat, j, a))) fallo('Tiene que estar a tu lado (no en diagonal ni con un muro en medio)');
+  // Casa Amarilla (lealtad): también a 2 casillas o menos si os veis
+  const lealtad = j.casa === 'amarilla' && a.activo && manhattan(j, a) <= 2 && hayVision(c.s, c.cat, j, a);
+  if (adyacente && (!a.activo || !(junto(c.s, c.cat, j, a) || lealtad))) {
+    fallo(j.casa === 'amarilla' ? 'Tiene que estar a 2 casillas o menos y a la vista' : 'Tiene que estar a tu lado (no en diagonal ni con un muro en medio)');
+  }
   return () => {
     const zona = quitarCarta(j, carta);
     a[zona].push(carta);
@@ -250,7 +282,9 @@ export const CARTAS = {
   MAG24: { usar: guia, consumir: true },
   MAG25: { usar: profesor, consumir: true },
   MAG26: { mejora: true },
-  MAG27: { mejora: true }
+  MAG27: { mejora: true },
+  MAG28: { lanzar: lumos },
+  MAG29: { lanzar: reparo, objetivo: 'escombros' }
 };
 
 export { nombreSector };

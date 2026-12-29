@@ -30,7 +30,7 @@
 <section class="pantalla" id="pantalla-preparacion" hidden>
   <div class="preparacion">
     <h2>Nueva partida</h2>
-    <p class="nota">La aventura se elige al azar al empezar. Cada estudiante empieza con Expelliarmus y Protego.</p>
+    <p class="nota">La aventura (una de las cinco) se elige al azar al empezar. Cada estudiante empieza con Expelliarmus.</p>
     <div class="contador">
       <span>Estudiantes</span>
       <button type="button" class="boton redondo" id="menos-jugadores" aria-label="Quitar estudiante">−</button>
@@ -38,6 +38,13 @@
       <button type="button" class="boton redondo" id="mas-jugadores" aria-label="Añadir estudiante">+</button>
     </div>
     <ol class="lista-jugadores" id="lista-jugadores"></ol>
+    <fieldset class="modos">
+      <legend>Cómo jugar</legend>
+      <label class="campo">Modo <select id="dificultad"></select></label>
+      <label class="campo">Duración <select id="duracion"></select></label>
+      <label class="campo">Tablero <select id="mapa"></select></label>
+      <p class="nota" id="explica-modos"></p>
+    </fieldset>
     <details class="modo-prueba" id="modo-prueba">
       <summary>🧪 Modo de prueba</summary>
       <p class="nota">Permite fijar la semilla y la aventura, revelar secretos, deshacer y forzar dados o cartas.</p>

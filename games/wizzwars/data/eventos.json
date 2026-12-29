@@ -148,5 +148,15 @@
     "id": "EVE30",
     "nombre": "Nueva pista",
     "efecto": "Mostrar una ficha al azar del castillo"
+  },
+  {
+    "id": "EVE31",
+    "nombre": "Hipogrifo amigo",
+    "efecto": "Un hipogrifo acompaña hasta el amanecer al estudiante con menos corazones y ataca a las criaturas cercanas"
+  },
+  {
+    "id": "EVE32",
+    "nombre": "Unicornio amigo",
+    "efecto": "Un unicornio acompaña hasta el amanecer al estudiante con menos corazones y le cura un corazón cada ronda"
   }
 ]

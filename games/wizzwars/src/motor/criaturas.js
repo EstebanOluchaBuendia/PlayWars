@@ -2,7 +2,7 @@
 // Búsqueda por anchura en orden norte, este, sur, oeste. Las figuras bloquean el paso.
 
 import { registrar, emitir, tirar, efectoActivo } from './nucleo.js';
-import { manhattan, hayVision, explorarCriatura, reconstruir, hayPiezaEn, pasoEntre, jugadorEn, junto } from './mapa.js';
+import { manhattan, hayVision, explorarCriatura, reconstruir, hayPiezaEn, pasoEntre, jugadorEn, junto, alcanzables, centroDe, describirPaso, DIRECCIONES } from './mapa.js';
 import { tieneEquipo, conoceHechizo } from './cartas.js';
 import { danarEstudiante } from './combate.js';
 
@@ -31,7 +31,7 @@ export function planCriatura(c, k) {
   const def = cat.criaturas[k.tipo];
   if (k.marca === 'invasion') return planMarcha(c, k);
   const candidatos = detectables(c, k);
-  if (!candidatos.length) return { espera: true, motivo: 'No detecta a nadie' };
+  if (!candidatos.length) return planDeambular(c, k, def);
   const alcance = alcanceAtaque(c, def);
   const { dist, prev } = explorarCriatura(s, cat, k);
   const celdas = [...dist.keys()].map(key => ({ x: key % cat.mapa.ancho, y: Math.floor(key / cat.mapa.ancho), d: dist.get(key) }));
@@ -45,6 +45,41 @@ export function planCriatura(c, k) {
   if (!mejor) return { espera: true, motivo: 'No tiene camino hasta nadie' };
   const ruta = reconstruir(cat, prev, k, mejor.celda) || [];
   return { objetivo: mejor.j.id, ruta: ruta.slice(0, def.pasos), rutaCompleta: ruta, ataca: ruta.length <= def.pasos };
+}
+
+// Sin nadie a la vista, la criatura deambula unos pasos hacia el estudiante más cercano (sin atacar).
+// La capa la oculta del todo. Las inmóviles esperan.
+function planDeambular(c, k, def) {
+  const { s, cat } = c;
+  const pasos = Math.min(cat.config.deambular || 0, def.pasos);
+  if (!pasos) return { espera: true, motivo: 'No detecta a nadie' };
+  const { dist, prev } = explorarCriatura(s, cat, k);
+  let mejor = null;
+  for (const j of s.jugadores) {
+    if (!j.activo || tieneEquipo(s, j, 'MAG18')) continue;
+    for (const [dx, dy] of DIRECCIONES) {
+      const p = { x: j.x + dx, y: j.y + dy };
+      const d = dist.get(cat.mapa.clave(p.x, p.y));
+      if (d === undefined) continue;
+      if (!mejor || d < mejor.d) mejor = { j, p, d };
+    }
+  }
+  if (!mejor || mejor.d === 0) return { espera: true, motivo: 'No detecta a nadie' };
+  const ruta = reconstruir(cat, prev, k, mejor.p) || [];
+  return { deambula: true, objetivo: mejor.j.id, ruta: ruta.slice(0, pasos), rutaCompleta: ruta };
+}
+
+// El troll derrumba las puertas por las que pasa (quedan escombros hasta que alguien lance Reparo),
+// salvo que el derrumbe dejara alguna zona aislada.
+function derrumbar(c, i) {
+  const { s, cat } = c;
+  const ref = centroDe(cat, cat.config.enfermeria);
+  const antes = alcanzables(s, cat, ref);
+  s.pasos[i].roto = true;
+  const despues = alcanzables(s, cat, ref);
+  if ([...antes].some(x => !despues.has(x))) { s.pasos[i].roto = false; return; }
+  registrar(c, `🧱 El troll derriba la puerta ${describirPaso(cat, i)}: quedan escombros (Reparo la arregla)`, 'criatura');
+  emitir(c, { tipo: 'derrumbe', paso: i, x: cat.mapa.pasos[i].x, y: cat.mapa.pasos[i].y });
 }
 
 function planMarcha(c, k) {
@@ -76,8 +111,8 @@ function adyacenteAtacable(c, k) {
 // Mueve una casilla (el mago oscuro abre las cerraduras que cruza)
 function paso(c, k, p) {
   const { s, cat } = c;
-  const i = k.tipo === 'CRI08' ? pasoEntre(cat, k, p) : -1;
-  if (i >= 0) {
+  const i = pasoEntre(cat, k, p);
+  if (i >= 0 && k.tipo === 'CRI08') {
     if (cat.mapa.pasos[i].tipo === 'cerrada' && !s.pasos[i].abierto) {
       s.pasos[i].abierto = true;
       registrar(c, '🔓 El mago oscuro abre una cerradura al pasar');
@@ -86,6 +121,7 @@ function paso(c, k, p) {
   k.x = p.x;
   k.y = p.y;
   emitir(c, { tipo: 'mueveCriatura', criatura: k.id, x: p.x, y: p.y, marca: k.marca });
+  if (i >= 0 && k.tipo === 'CRI07' && cat.mapa.pasos[i].tipo === 'abierta' && !s.pasos[i].roto) derrumbar(c, i);
 }
 
 export function atacar(c, k, j) {
@@ -120,6 +156,13 @@ export function activarCriatura(c, k) {
   if (k.marca === 'invasion') return marchar(c, k);
   const plan = planCriatura(c, k);
   if (plan.espera) return;
+  if (plan.deambula) {
+    for (const p of plan.ruta) {
+      if (hayPiezaEn(s, p.x, p.y)) break;
+      paso(c, k, p);
+    }
+    return;
+  }
   const j = s.jugadores.find(x => x.id === plan.objetivo);
   const alcance = alcanceAtaque(c, def);
   if (!puedeAtacarDesde(c, k, j, alcance)) {

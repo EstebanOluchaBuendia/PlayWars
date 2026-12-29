@@ -1,7 +1,13 @@
 # WizzWars
 
 Aventura cooperativa en un castillo de magia, para 1 a 6 estudiantes en un mismo dispositivo que se van pasando el turno.
-Al empezar se elige una aventura al azar. Las reglas están en `docs/wizzwars/` (sobre todo los capítulos 1 a 9 de `WizzWars_Claude_Beta_1.0/`).
+Al empezar se elige una de las cinco aventuras al azar. Antes se escoge:
+
+- **Modo.** *Normal*: al dragón hay que buscarlo rastreando hasta que salga. *Fácil*: el dragón llega solo la tarde del penúltimo día, y las demás aventuras se suavizan.
+- **Duración.** *Normal* (5 días) o *Corta* (3 días, con todos los plazos más cortos).
+- **Tablero.** *El castillo* o *Tablero clásico* (16 salas iguales de 8 × 8, para aprender).
+
+Las reglas están en `docs/wizzwars/` (sobre todo los capítulos 1 a 9 de `WizzWars_Claude_Beta_1.0/`).
 
 ## Arrancar
 
@@ -17,7 +23,8 @@ Si abres el archivo con doble clic, la portada avisa de que no puede cargar los 
 ```
 games/wizzwars/
 ├── index.html, style.css, script.js   Página, estilos y punto de entrada
-├── data/                Catálogos (magia, criaturas, eventos, lugares, aventuras, secundarias, mapa, configuración)
+├── data/                Catálogos (magia, criaturas, eventos, lugares, aventuras, secundarias, configuración)
+│                        y los dos tableros: mapa.json (el castillo) y mapa-clasico.json
 ├── src/
 │   ├── motor/           Reglas. No tocan el DOM: se prueban en Node
 │   │   ├── motor.js         crearMotor(cat): nuevaPartida, aplicar, probar, consultas, validar
@@ -26,8 +33,10 @@ games/wizzwars/
 │   │   ├── acciones.js      Acciones de los estudiantes y respuestas a decisiones
 │   │   ├── mapa.js          Casillas, paredes, pasos, visión y caminos
 │   │   ├── combate.js, criaturas.js, cartas.js, exploracion.js
+│   │   ├── aliados.js       Criaturas amigas (hipogrifo, unicornio) y Nico, el compañero perdido
 │   │   ├── nucleo.js, azar.js, catalogo.js
-│   │   └── efectos/         Un manejador por carta, acontecimiento, lugar, secundaria y aventura
+│   │   └── efectos/         Un manejador por carta, acontecimiento, lugar, secundaria y aventura;
+│   │                        copa.js lleva la Copa de las casas
 │   ├── persistencia.js  Guardado en localStorage, ranuras, exportar e importar
 │   └── ui/              Interfaz: app.js (pantallas y flujo), tablero.js (canvas), sprites.js,
 │                        acciones-ui.js (qué se puede hacer en cada casilla), dialogos.js,
@@ -60,7 +69,9 @@ Cómo se reparte el espacio:
 
 ## Cambiar el mapa
 
-El castillo se dibuja en `data/mapa.json`, en la lista `plano`, y el código no hay que tocarlo. Las paredes van **entre** casillas y no ocupan sitio.
+Hay dos tableros: el castillo, en `data/mapa.json`, y el clásico, en `data/mapa-clasico.json`. La lista `mapas` de `data/configuracion.json` dice cuáles se ofrecen al preparar la partida. Para añadir otro tablero, crea su archivo, añádelo a `ARCHIVOS` en `src/motor/catalogo.js` y a esa lista.
+
+Cada tablero se dibuja en su lista `plano`, y el código no hay que tocarlo. Las paredes van **entre** casillas y no ocupan sitio.
 
 El plano va a doble resolución: una línea de texto por cada fila de casillas y otra por cada fila de bordes. La casilla (x, y) está en la línea 2y+1, carácter 2x+1. Su borde este queda justo a la derecha y su borde sur, justo debajo. Los caracteres de las esquinas son solo adorno.
 
@@ -122,9 +133,10 @@ cd games/wizzwars
 npm test        # o: node --test
 ```
 
-Necesita Node 20 o superior, y el juego no tiene ninguna dependencia. Hay 37 pruebas:
+Necesita Node 20 o superior, y el juego no tiene ninguna dependencia. Hay 48 pruebas:
 
-- Los 25 casos del capítulo 9 (`tests/capitulo9.test.js`).
+- Los 25 casos del capítulo 9, más uno sobre los plazos (`tests/capitulo9.test.js`).
+- 10 pruebas de las ampliaciones (`tests/ampliaciones.test.js`): modos y duraciones, hechizo en pareja, habilidades de las casas, oscuridad y Lumos con la copa, puertas derrumbadas y Reparo, criaturas amigas, llegadas al anochecer, el compañero perdido, el tablero clásico y partidas guardadas antes de las ampliaciones.
 - 12 pruebas generales (`tests/motor.test.js`): cobertura de catálogos, forma del mapa, economía de fichas, visión, semillas, acciones rechazadas, importación de partidas dañadas, movimiento, paredes y puertas, y partidas completas de 1, 3 y 6 estudiantes en las cuatro aventuras.
 
 Los 25 casos del capítulo 9 están comprobados en el motor. La interfaz no tiene pruebas automáticas: se ha revisado en Node que cada acción que ofrece al tocar una casilla, una puerta o una carta es válida para el motor, pero falta probarla a mano en móvil y escritorio.
@@ -144,6 +156,13 @@ Son interpretaciones del diseño, no reglas nuevas. Si alguna no es la que quer�
 9. **Puertas entre casillas.** Como las puertas van en las paredes, una puerta está «a tu lado» si estás en una de sus dos casillas. Para el alcance de un hechizo, la puerta cuenta como una casilla más allá de la casilla de al lado.
 10. **Puerta nocturna.** Nadie puede quedarse encima de una puerta, así que se abre en noche y medianoche y se cierra al amanecer, sin aplazamientos.
 11. **Paredes.** No se explora, no se golpea ni se entrega nada a través de una pared, aunque las dos casillas compartan lado.
+12. **Hechizo en pareja.** El compañero pone la mitad del coste, redondeando hacia abajo. Los hechizos de 1 no se reparten.
+13. **Fichas vacías.** Al retirarlas dan 1 de magia, o 1 corazón si la magia está llena.
+14. **Oscuridad.** De noche y a medianoche, todo el exterior está a oscuras; las Mazmorras, siempre. A oscuras no se explora ni se rastrea, ni se usa Accio sin Lumos.
+15. **Troll.** Al cruzar una puerta abierta la derrumba, salvo que eso deje parte del mapa sin acceso.
+16. **Criaturas amigas.** Acompañan al estudiante con menos vida y se van al amanecer o si cae.
+17. **Llegadas.** Al anochecer llega una criatura por cada dos estudiantes, en lugares vacíos y nunca la Enfermería. Nunca es el dragón.
+18. **Modo fácil en las demás aventuras.** Sin dementores ni arañas extra, el espejo descarta la mitad de los lugares sin fragmento, Nico tiene un día más y las llegadas empiezan el día 2.
 
 ## Contenido con marca de terceros
 

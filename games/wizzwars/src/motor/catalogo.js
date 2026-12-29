@@ -1,16 +1,19 @@
 // Catálogo: los datos de diseño (data/*.json) indexados para el motor.
 // No contiene reglas: solo búsquedas rápidas por identificador, por casilla y por borde.
 
-export const ARCHIVOS = ['configuracion', 'magia', 'criaturas', 'eventos', 'lugares', 'aventuras', 'secundarias', 'mapa'];
+export const ARCHIVOS = ['configuracion', 'magia', 'criaturas', 'eventos', 'lugares', 'aventuras', 'secundarias', 'mapa', 'mapa-clasico'];
 
 const porId = lista => Object.fromEntries(lista.map(x => [x.id, x]));
 
-export function crearCatalogo(datos) {
+// archivoMapa: qué plano usar (data/mapa.json por defecto; los demás, en configuracion.mapas).
+export function crearCatalogo(datos, archivoMapa = 'mapa') {
   for (const nombre of ARCHIVOS) {
     if (!datos[nombre]) throw new Error('Falta el catálogo ' + nombre);
   }
   const config = datos.configuracion;
-  const geo = analizarPlano(datos.mapa.plano);
+  if (!datos[archivoMapa]) throw new Error('Falta el plano ' + archivoMapa);
+  const geo = analizarPlano(datos[archivoMapa].plano);
+  const infoMapa = (config.mapas || []).find(m => m.archivo === archivoMapa) || { id: archivoMapa, nombre: archivoMapa };
   if (geo.puntos.length !== config.fichas.length) {
     throw new Error(`El plano tiene ${geo.puntos.length} muebles con ficha y hay ${config.fichas.length} fichas`);
   }
@@ -38,6 +41,8 @@ export function crearCatalogo(datos) {
     listaSecundarias: datos.secundarias,
     mapa: {
       ...geo,
+      id: infoMapa.id,
+      nombre: infoMapa.nombre,
       puntoPorId: porId(geo.puntos),
       puntoPorCelda,
       clave

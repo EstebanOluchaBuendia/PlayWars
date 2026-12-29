@@ -19,15 +19,20 @@ export function estadoVacio(cat, opciones) {
     throw new Error(`Hacen falta entre ${config.jugadores[0]} y ${config.jugadores[1]} estudiantes`);
   }
   const semilla = String(opciones.semilla ?? 'wizzwars');
+  const duracion = config.duraciones[opciones.duracion] ? opciones.duracion : 'normal';
+  const dificultad = config.dificultades[opciones.dificultad] ? opciones.dificultad : 'normal';
   const s = {
     version: VERSION,
     mapa: cat.mapa.huella,
+    reglas: { duracion, dificultad, mapa: cat.mapa.id },
     semilla,
     rng: sembrar(semilla),
     dia: 1, fase: 0, ronda: 0,
     subfase: 'preparacion', asiento: 0, turno: null,
     jugadores: [], criaturas: [], ordenAparicion: 0, contadorReserva: 0, aplazadas: [],
-    pasos: cat.mapa.pasos.map(() => ({ abierto: false, revelado: false, maldito: false })),
+    pasos: cat.mapa.pasos.map(() => ({ abierto: false, revelado: false, maldito: false, roto: false })),
+    aliados: [], contadorAliados: 0,
+    copa: Object.fromEntries(config.casas.map(k => [k.id, 0])),
     puntos: {}, fichas: {}, fichasRetiradas: [],
     cartas: {}, mazoMagia: [], descarteMagia: [], perdidas: [],
     tiposCriatura: {}, mazoCriaturas: [], descarteCriaturas: [],
@@ -48,7 +53,8 @@ export function estadoVacio(cat, opciones) {
     const nombre = String(datos.nombre || '').trim().slice(0, 20) || `Estudiante ${i + 1}`;
     s.jugadores.push({
       id: 'J' + (i + 1), nombre, casa: datos.casa || config.casas[0].id,
-      habilidadCasa: null, // reservado y desactivado en esta versión
+      habilidadCasa: datos.casa || config.casas[0].id,
+      usos: {}, // día en que se usó cada habilidad de casa (valor, impulso)
       activo: true, x: 0, y: 0,
       vida: config.vida, vidaMax: config.vida, magia: config.magia, magiaMax: config.magia,
       hechizos: [expelliarmus], objetos: [], ayudas: [], mejoras: [], visitados: [], escudoRonda: -1
@@ -122,6 +128,20 @@ export function prepararMesa(c, opciones) {
   s.cola.push({ t: 'ronda' });
 }
 
+// Partidas guardadas antes de las ampliaciones: rellena lo que falte con sus valores por defecto.
+export function completarEstado(cat, s) {
+  if (!s || typeof s !== 'object') return s;
+  if (!s.reglas) s.reglas = { duracion: 'normal', dificultad: 'normal', mapa: cat.mapa.id };
+  if (!Array.isArray(s.aliados)) s.aliados = [];
+  if (!Number.isInteger(s.contadorAliados)) s.contadorAliados = 0;
+  if (!s.copa) s.copa = Object.fromEntries(cat.config.casas.map(k => [k.id, 0]));
+  for (const j of s.jugadores || []) {
+    if (!j.usos) j.usos = {};
+    if (!j.habilidadCasa) j.habilidadCasa = j.casa;
+  }
+  return s;
+}
+
 // ---------- Validación de partidas importadas ----------
 // Devuelve una lista de errores (vacía si la partida es válida).
 export function validarEstado(cat, s) {
@@ -178,6 +198,12 @@ export function validarEstado(cat, s) {
       if (ocupadas.has(k)) err(`Dos piezas en ${k}`);
       ocupadas.add(k);
     }
+  }
+  for (const a of s.aliados || []) {
+    if (!dentro(a.x, a.y) || !suelo(s, cat, a.x, a.y)) err(`Acompañante ${a.id} fuera del suelo`);
+    const clave = a.x + ',' + a.y;
+    if (ocupadas.has(clave)) err(`Dos piezas en ${clave}`);
+    ocupadas.add(clave);
   }
   const idsCriatura = new Set();
   for (const k of s.criaturas) {

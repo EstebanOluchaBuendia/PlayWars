@@ -365,10 +365,10 @@ Son propuestas para decidir. No se ha cambiado ninguna regla del juego. Están o
 
 | Prioridad | Propuesta | Problema que resuelve | Coste |
 | --- | --- | --- | --- |
-| 1 | Acortar la partida: 1D6 + 4 pasos, o 4 días en vez de 5 | Más de 90 minutos y turnos enteros andando | Bajo: dos números |
-| 2 | Volver antes tras caer: en la ronda siguiente, con media vida | Esperar hasta 3 rondas sin jugar | Bajo |
-| 3 | Derrota suave en dementores y castillo maldito, por ejemplo un plazo de 7 días | Dos aventuras sin tensión ni forma de perder | Bajo |
-| 4 | Compensar los hechizos repetidos: robar otra carta | La copia perdida se siente injusta | Bajo |
+| 1 | **Aplicada:** acortar la partida con 1D6 + 4 pasos (se mantienen los 5 días) | Más de 90 minutos y turnos enteros andando | Bajo: dos números |
+| 2 | **Aplicada:** volver antes tras caer, en la ronda siguiente y con media vida | Esperar hasta 3 rondas sin jugar | Bajo |
+| 3 | **Aplicada:** derrota suave en dementores y castillo maldito, con plazo hasta el final del día 7 | Dos aventuras sin tensión ni forma de perder | Bajo |
+| 4 | **Aplicada:** compensar los hechizos repetidos robando otra carta | La copia perdida se siente injusta | Bajo |
 | 5 | Hacer más rentables Incendio y Bombarda: coste 2, o 4 y 5 de daño | Expelliarmus repetido es casi tan bueno y mucho más barato | Bajo |
 | 6 | Bajar las llaves de 7 a 4, o añadir más cierres | Sobran aperturas y las llaves pierden valor | Bajo |
 | 7 | Reescribir las cartas con lenguaje de casa e iconos | Palabras técnicas que un niño no lee solo | Medio |
@@ -390,41 +390,158 @@ Son propuestas para decidir. No se ha cambiado ninguna regla del juego. Están o
 - Medir cuántos turnos pasa cada jugador solo andando.
 - Preguntar al final qué carta les gustó más y cuál no entendieron.
 
+## Cambios aplicados y nuevas propuestas
+
+Las secciones anteriores analizan la versión previa al 29 de diciembre de 2026. Sus cifras de movimiento, espera, derrota y número de criaturas describen esa versión. Esta sección recoge lo que ya ha cambiado, los puntos flacos que quedan y las propuestas, con las que ya están aplicadas marcadas.
+
+### Cambios aplicados (29 de diciembre de 2026)
+
+| Cambio | Antes | Ahora | Efecto esperado |
+| --- | --- | --- | --- |
+| Movimiento | 1D6 + 3 (6,5 de media) | 1D6 + 4 (7,5 de media) | Cruzar entre lugares cuesta unos 3 turnos en vez de 4 |
+| Caer y volver | Fuera hasta el amanecer y vuelta con toda la vida | Vuelta al empezar la ronda siguiente, con media vida | Nadie pasa más de una ronda sin jugar |
+| Dementores y castillo maldito | Sin forma de perder | Se pierde al acabar el día 7 sin resolver | Las dos aventuras tienen tensión al final |
+| Hechizo repetido | La copia se perdía sin nada a cambio | La copia se aparta y se roba otra carta | Robar ya no castiga la mala suerte |
+
+Están en el motor, en la interfaz, en las reglas (`WizzWars_Beta_1.0.md`) y en la guía de abajo. Las pruebas automáticas pasan, incluida una nueva para el plazo del día 7.
+
+### Ampliaciones aplicadas (29 de diciembre de 2026)
+
+| Ampliación | Qué hace | Por qué |
+| --- | --- | --- |
+| Modo normal y modo fácil | En fácil, el dragón no está en el mazo: aterriza en los Terrenos la tarde del penúltimo día y quedan 7 rondas para vencerlo. Las demás aventuras se suavizan un poco | Sin rastrear, el dragón casi nunca salía; el modo fácil garantiza el combate final |
+| Versión corta | 3 días con todos los plazos ajustados | Partidas de media hora |
+| Tablero clásico | 16 salas iguales de 8 × 8 | Aprender sin pelearse con el mapa |
+| Más enemigos | Al anochecer llegan criaturas (una por cada dos estudiantes, nunca el dragón); las criaturas que no ven a nadie deambulan 2 pasos hacia el estudiante más cercano; más dementores y arañas en modo normal | Salían pocos enemigos y muchos se quedaban quietos toda la partida |
+| Habilidades de casa | Roja, Valor; Azul, Ingenio; Verde, Astucia; Amarilla, Lealtad | Elegir casa ya importa |
+| Ficha vacía con premio | 1 de magia, o 1 corazón con la magia llena | Las fichas vacías ya no desaniman |
+| Hechizo en pareja | Un compañero a tu lado paga la mitad, redondeando hacia abajo | Premia moverse juntos |
+| Oscuridad y Lumos | De noche, fuera está a oscuras; las Mazmorras, siempre. Sin Lumos no se explora ni se rastrea | La noche cambia la forma de jugar |
+| Reparo y troll | El troll derriba puertas abiertas; Reparo las arregla | Da al troll un papel distinto |
+| Criaturas amigas | Hipogrifo (ataca) y unicornio (cura), por acontecimiento, hasta el amanecer | Momentos de alivio |
+| Copa de las casas | Puntos por explorar, vencer y completar secundarias | Pique amistoso sin romper la cooperación |
+| Quinta aventura | El compañero perdido: encontrar a Nico y llevarlo al castillo | La aventura más cooperativa |
+| Contador de días | Calendario en la aplicación, con el día límite y los hitos marcados; en la mesa, una pista con una ficha | Saber cuánto queda |
+
+El mazo mágico pasa de 64 a 70 cartas: 4 Lumos y 2 Reparo nuevos, y se ajustan las copias de Llave (4), Incendio (5) y Desmaius (3). Hay dos acontecimientos nuevos, uno por cada amigo. Las pruebas automáticas pasan (48), y se han jugado más de 16.000 acciones al azar en todas las combinaciones de modo, duración, tablero, aventura y casa sin ningún error.
+
+### Qué vigilar con las ampliaciones
+
+1. **Dificultad del modo normal.** Con llegadas, deambular y más dementores y arañas, la presión es bastante mayor. Si un grupo de niños pierde siempre, el modo fácil es la respuesta. Si aun así es duro, la llegada del anochecer podría empezar el día 2 también en normal.
+2. **Invasión en la versión corta.** Las arañas salen el día 2 y pueden alcanzar el castillo ese mismo día. Hay que ver si da tiempo a reaccionar.
+3. **Lumos.** Hay 4 copias en 70 cartas. Si se juega mucho de noche fuera y no sale, la noche se queda en blanco. Se puede subir a 5.
+4. **Nico y los viajes.** Si su guía usa un viaje (Embarcadero, Patio, traslador), Nico se queda atrás. Es intencionado, pero conviene explicarlo.
+
+### Puntos flacos que quedan o aparecen
+
+1. **Posible bucle de caídas en la Enfermería.** Se vuelve con 3 corazones y el troll y el dragón hacen 3 de daño. Un perseguidor junto a la Enfermería podría tumbar al mismo estudiante varias veces. Lo suaviza que vuelves antes del turno de las criaturas y que la Enfermería cura del todo una vez al día. La segunda caída del mismo día queda sin esa ayuda. Hay que vigilarlo en partidas reales.
+2. **Caer cuesta poco.** Con la vuelta rápida y la curación de la Enfermería, a algunos niños puede dejar de importarles el combate. Si pasa, la Enfermería podría curar 3 corazones en vez de todos.
+3. **La secundaria «Pasos rápidos» es casi automática.** Pide gastar 7 pasos en un turno, y con 1D6 + 4 se consigue con 3 o más en el dado: 4 de cada 6 tiradas. Conviene subirla a 8 o 9 pasos.
+4. **La escoba y «Viento favorable» pesan más.** Con ellas, la media sube a 9,5 pasos. No es grave, pero conviene medirlo.
+5. **El documento de reglas describe el mapa antiguo.** La sección 2 habla de sectores de 8 × 8, coordenadas de cerraduras como (8,20) y la entrada al castillo en y = 17. El mapa actual es otro. También están desfasadas la prueba «Araña marcada pisa y=17» y la regla de las filas 9 a 15 de las arañas.
+6. **Protego solo te protege a ti.** En un juego cooperativo es raro no poder cubrir a un compañero.
+7. **«Retratos despiertos» repite lo que ya hace la Galería.** Las dos unen la Galería y la Biblioteca.
+8. **Los plazos nuevos pueden quedar largos.** En dementores hay 10 rondas entre la llegada y el final del día 7. En el castillo maldito, 28 rondas en total. Con más movimiento quizá baste con 6 días.
+9. ~~**La casa no hace nada.**~~ Resuelto: cada casa tiene ya su habilidad.
+
+### Propuestas de mejora
+
+| Propuesta | Qué resuelve | Coste |
+| --- | --- | --- |
+| Al volver, las criaturas no te eligen hasta acabar tu siguiente turno | El bucle de caídas | Bajo |
+| «Pasos rápidos» pide 8 pasos | Secundaria demasiado fácil | Muy bajo |
+| Protego puede usarse sobre un compañero a 3 casillas o menos | Más jugadas de equipo | Bajo |
+| Cambiar «Retratos despiertos» por otro atajo, por ejemplo Claro y Patio | Acontecimiento repetido | Muy bajo |
+| Ficha vacía con premio menor: 1 de magia o mirar otra ficha | Las fichas vacías desaniman a los niños | **Aplicada** (1 de magia o 1 corazón) |
+| Hechizo en pareja: dos estudiantes juntos pagan entre los dos un hechizo | Premia moverse en pareja | **Aplicada** |
+| Contador físico de días y rondas en el tablero | Saber cuánto queda sin mirar el móvil | **Aplicada** (y calendario en la aplicación) |
+| Fichas de reloj para efectos que duran | Recordar qué termina y cuándo | Bajo |
+| Carta de ayuda con el turno resumido para cada jugador | Menos preguntas durante la partida | Bajo |
+| Variante corta de 3 días con plazos ajustados | Partidas de 30 minutos | **Aplicada** |
+
+### Propuestas de ampliación
+
+- **Habilidades de casa** (**aplicada**). Una por casa, pequeña y fácil de recordar:
+  - Roja: el primer ataque del día hace 1 de daño más.
+  - Azul: al mirar fichas, mira una más.
+  - Verde: una vez al día, 2 pasos más.
+  - Amarilla: puede pasar objetos a 2 casillas.
+- **Quinta aventura: el rescate** (**aplicada**, «El compañero perdido»). Un compañero perdido en el bosque que hay que escoltar hasta el castillo. Se mueve con quien está a su lado y no puede quedarse solo. Es la aventura más cooperativa posible.
+- **Oscuridad y Lumos** (**aplicada**). El diseño ya los reserva. De noche, algunos sectores quedan a oscuras: no se puede explorar ni rastrear sin luz.
+- **Reparo y deterioro** (**aplicada**). El troll rompe puertas y Reparo las arregla. Le da al troll un papel distinto.
+- **Criaturas amigas** (**aplicada**: hipogrifo y unicornio, hasta el amanecer). Aparecen por un acontecimiento y ayudan.
+- **Copa de las casas** (**aplicada**). Cada casa suma puntos al explorar o vencer criaturas, pero la victoria sigue siendo de todos. Da un pequeño reto sin romper la cooperación.
+- **Salas comunes.** Ya previstas en el diseño como punto de partida de cada casa.
+- **Mapas alternativos** (**aplicada** con el tablero clásico). Con el formato actual del plano se pueden crear otros escenarios, como un tren, una aldea o un barco.
+
+Algunas ideas chocan con decisiones del diseño actual. La Beta 1.0 excluye mascotas, campaña y progreso entre partidas, así que no se proponen aquí. Las marcadas como aplicadas están en el juego desde el 29 de diciembre de 2026; las demás siguen pendientes.
+
+
 ## GUÍA DE JUEGO COMPLETA
 
-Esta guía es para jugar. Explica las reglas tal como están hoy, sin las propuestas de cambio. Está pensada para familias y jugadores desde 8 años. Un adulto puede leerla en voz alta antes de la primera partida.
+Esta guía es para jugar. Explica las reglas vigentes a 29 de diciembre de 2026: los cuatro cambios y todas las ampliaciones de ese día. Está pensada para familias y jugadores desde 8 años. Un adulto puede leerla en voz alta antes de la primera partida.
 
 ### De qué va WizzWars
 
-Sois estudiantes de magia en un castillo lleno de secretos. Cada partida tiene una aventura distinta: un dragón, unos dementores, una invasión de arañas o una maldición. Jugáis todos juntos. Si cumplís la aventura, ganáis todos. Si fracasáis, perdéis todos.
+Sois estudiantes de magia en un castillo lleno de secretos. Cada partida tiene una aventura distinta: un dragón, unos dementores, una invasión de arañas, una maldición o un compañero perdido en el bosque. Jugáis todos juntos. Si cumplís la aventura, ganáis todos. Si fracasáis, perdéis todos.
 
 - Jugadores: de 1 a 6.
 - Edad: desde 8 años.
-- Duración: unos 5 días de juego, de 4 rondas cada uno.
+- Duración: 5 días de juego de 4 rondas cada uno, o 3 días en la versión corta.
 
 ### Qué hay en la caja y qué hace la aplicación
 
-- **Tablero:** el castillo y sus terrenos, divididos en 16 lugares.
+- **Tablero:** el castillo y sus terrenos, divididos en 16 lugares. Hay un segundo tablero, el clásico, más fácil de leer.
+- **Contador de días:** una fila con una casilla por ronda (4 por día) y una ficha que avanza. El último día lleva una marca roja.
 - **Fichas de búsqueda:** 64 fichas boca abajo, una en cada mueble.
-- **Mazo mágico:** 64 cartas de hechizos, objetos, ayudas y mejoras.
+- **Mazo mágico:** 70 cartas de hechizos, objetos, ayudas y mejoras.
 - **Mazo de criaturas:** 16 cartas.
 - **Un dado de seis caras.**
-- **La aplicación:** elige la aventura, lleva el reloj, cuenta los acontecimientos y propone misiones secundarias. También mueve a las criaturas.
+- **La aplicación:** elige la aventura, lleva el reloj y el calendario, cuenta los acontecimientos y propone misiones secundarias. También mueve a las criaturas y a los amigos, y suma la copa de las casas.
 
 ### Preparar la partida
 
-1. Cada jugador escribe su nombre y elige una casa. Podéis repetir casa.
-2. La aplicación elige una aventura al azar. Leed juntos el objetivo y cómo se pierde.
-3. Barajad las fichas y poned una boca abajo en cada mueble.
-4. Barajad el mazo mágico y el de criaturas.
-5. Cada estudiante empieza en el Gran Comedor con 5 corazones, 4 puntos de magia y el hechizo Expelliarmus.
-6. Colocad las primeras criaturas: una por cada dos jugadores, redondeando hacia arriba. La primera va al Bosque, la segunda a las Mazmorras y la tercera al Lago.
+1. Cada jugador escribe su nombre y elige una casa. Podéis repetir casa. Cada casa tiene una habilidad (mira «Las casas»).
+2. Elegid cómo jugar:
+   - **Modo:** *Normal* o *Fácil* (mira «Modo normal y modo fácil»).
+   - **Duración:** *Normal* (5 días) o *Corta* (3 días, para partidas de media hora).
+   - **Tablero:** *El castillo* o *Tablero clásico*.
+3. La aplicación elige una aventura al azar. Leed juntos el objetivo, cómo se pierde y el plazo.
+4. Barajad las fichas y poned una boca abajo en cada mueble.
+5. Barajad el mazo mágico y el de criaturas.
+6. Cada estudiante empieza en el Gran Comedor con 5 corazones, 4 puntos de magia y el hechizo Expelliarmus.
+7. Colocad las primeras criaturas: una por cada dos jugadores, redondeando hacia arriba. La primera va al Bosque, la segunda a las Mazmorras y la tercera al Lago.
+8. Poned la ficha del contador en la mañana del día 1.
+
+### Modo normal y modo fácil
+
+| | Modo normal | Modo fácil |
+| --- | --- | --- |
+| El dragón | Hay que buscarlo: está escondido en el mazo de criaturas y sale al rastrear o en las Mazmorras | No está en el mazo. Aterriza solo en los Terrenos **la tarde del penúltimo día** (día 4, o día 2 en la versión corta). Quedan 7 rondas para vencerlo |
+| Dementores | Uno por estudiante, más uno | Uno por estudiante |
+| Arañas de la invasión | Dos por estudiante, más dos | Dos por estudiante |
+| Castillo maldito | Todos los lugares pueden esconder el espejo | La mitad de los lugares sin trozo se descartan desde el principio |
+| Compañero perdido | Plazo normal | Un día más de plazo |
+| Criaturas que llegan al anochecer | Desde el día 1 | Desde el día 2 |
+
+Para aprender, jugad en fácil, versión corta y tablero clásico.
+
+### Las casas
+
+Cada casa tiene una habilidad pequeña, siempre activa:
+
+| Casa | Habilidad | Qué hace |
+| --- | --- | --- |
+| Roja | Valor | Tu primer ataque de cada día hace 1 de daño más |
+| Azul | Ingenio | Cuando miras fichas, miras una más |
+| Verde | Astucia | Una vez al día, ganas 2 pasos más (botón en tu turno) |
+| Amarilla | Lealtad | Puedes dar objetos a un compañero a 2 casillas o menos, si lo ves |
 
 ### Tu estudiante
 
 | Qué tienes | Al empezar | Cómo cambia |
 | --- | --- | --- |
-| Corazones (vida) | 5 | Bajan con el daño. Suben con pociones, descanso o actividades |
+| Corazones (vida) | 5 | Bajan con el daño. Suben con pociones, descanso, actividades, fichas vacías o el unicornio |
 | Magia | 4 | Se gasta al lanzar hechizos. Al amanecer vuelve entera |
 | Huecos de objeto | 4 | Para pociones, llaves y equipo |
 | Huecos de ayuda | 2 | Para fantasmas, lechuzas y otros ayudantes |
@@ -434,30 +551,36 @@ Si un objeto no te cabe, eliges cuál te quedas y descartas el resto.
 
 ### Cómo es un día
 
-Un día tiene 4 rondas: **mañana, tarde, noche y medianoche**. En cada ronda juega cada estudiante su turno. Después juegan las criaturas. Al terminar la medianoche llega un día nuevo.
+Un día tiene 4 rondas: **mañana, tarde, noche y medianoche**. En cada ronda juega cada estudiante su turno. Después juegan los amigos y las criaturas. Al terminar la medianoche llega un día nuevo. Avanzad la ficha del contador en cada ronda.
 
 Al amanecer:
 
 - Recuperáis toda la magia.
-- Quien había caído vuelve al juego en la Enfermería, con toda la vida.
+- Los amigos se despiden.
 - Podéis cambiar la misión secundaria por otra.
-- Ocurre un acontecimiento. Al anochecer ocurre otro.
+- Ocurre un acontecimiento.
+
+Al anochecer (empieza la noche):
+
+- Ocurre otro acontecimiento.
+- **Llegan criaturas:** una por cada dos estudiantes, redondeando hacia arriba. Aparecen en lugares donde no hay nadie, nunca en la Enfermería. Nunca es el dragón. Durante la invasión de las arañas no llega ninguna.
+- **Se hace de noche fuera:** los 8 lugares de fuera quedan a oscuras durante la noche y la medianoche. Las Mazmorras están siempre a oscuras.
 
 La vida no se recupera sola al amanecer. Hay que cuidarla.
 
 ### Tu turno, paso a paso
 
 1. **Endereza una carta de magia gastada.** Recuperas 1 punto de magia.
-2. **Tira el dado y suma 3.** Ese número son tus pasos de este turno.
+2. **Tira el dado y suma 4.** Ese número son tus pasos de este turno.
 3. **Muévete.** Puedes repartir los pasos antes y después de actuar.
-4. **Haz una interacción**, si quieres. Explorar un mueble, usar la actividad del lugar o descansar.
-5. **Haz acciones gratis** todas las veces que puedas: lanzar hechizos, usar objetos, abrir con llave o pasar objetos a un compañero que esté a tu lado.
+4. **Haz una interacción**, si quieres. Explorar un mueble, usar la actividad del lugar, descansar o rastrear.
+5. **Haz acciones gratis** todas las veces que puedas: lanzar hechizos, usar objetos, abrir con llave, pasar objetos a un compañero que esté a tu lado o llevar a Nico de la mano.
 6. Cuando acabes, dilo. Le toca al siguiente.
 
 ### Moverse
 
 - Te mueves en línea recta: arriba, abajo, izquierda o derecha. Nunca en diagonal.
-- Puedes pasar por encima de un compañero, pero no terminar en su casilla.
+- Puedes pasar por encima de un compañero, pero no terminar en su casilla ni en la de un amigo.
 - No puedes atravesar criaturas.
 - No puedes cruzar paredes, agua, mesas, camas ni muebles.
 - Si te sobran pasos, no pasa nada.
@@ -474,6 +597,7 @@ Las líneas gruesas del tablero son paredes. Los huecos en las paredes son puert
 | Paso secreto | No se ve al principio | Encuéntralo con una interacción a su lado o con Revelio |
 | Muro agrietado | Pared con grietas | Derríbalo con Bombarda |
 | Puerta nocturna | Puerta con luna | Solo se abre de noche y a medianoche |
+| Puerta derrumbada | Escombros | La derriba el troll al pasar. No se cruza hasta que alguien lance Reparo (el espectro sí la atraviesa) |
 
 Abrir una cerradura no gasta tu interacción. Cada llave abre una sola cerradura y luego se descarta.
 
@@ -483,16 +607,18 @@ Cada mueble (estantería, armario o cofre) tiene una ficha boca abajo.
 
 - **Explorar** es tu interacción. Ponte en una casilla que toque el mueble por un lado. Las esquinas no valen.
 - Da la vuelta a la ficha. Puede tener 0, 1, 2 o 3 cartas. Roba del mazo mágico esas cartas.
+- **Ficha vacía:** dentro hay polvo mágico. Recuperas 1 de magia o, si ya la tienes llena, 1 corazón.
 - La ficha se retira. El mueble queda vacío para el resto de la partida.
 - Los **cofres con candado** hay que abrirlos antes, con una llave o Alohomora.
+- **A oscuras** no puedes explorar ni rastrear. Lanza Lumos antes.
 
 **Mirar** es distinto. Algunas cartas y lugares te dejan mirar fichas sin cogerlas. La ficha se queda boca abajo, pero todo el equipo sabe qué hay. Sirve para no perder el tiempo en muebles vacíos.
 
-**Rastrear** se hace junto a un mueble ya vacío. Gasta tu interacción y saca una criatura, que aparece cerca. Solo se puede rastrear cada mueble una vez al día. Sirve para buscar al dragón.
+**Rastrear** se hace junto a un mueble ya vacío. Gasta tu interacción y saca una criatura, que aparece cerca. Solo se puede rastrear cada mueble una vez al día. En modo normal, sirve para buscar al dragón.
 
 ### Las cartas
 
-**Hechizos.** Cuando robas un hechizo, lo aprendes para siempre. Para lanzarlo, gira tantas cartas de magia como diga su coste. Si robas un hechizo que ya sabes, esa carta se pierde.
+**Hechizos.** Cuando robas un hechizo, lo aprendes para siempre. Para lanzarlo, gira tantas cartas de magia como diga su coste. Si robas un hechizo que ya sabes, apártalo y roba otra carta en su lugar.
 
 | Hechizo | Magia | Alcance | Qué hace |
 | --- | --- | --- | --- |
@@ -500,14 +626,18 @@ Cada mueble (estantería, armario o cofre) tiene una ficha boca abajo.
 | Alohomora | 2 | 1 | Abre una cerradura |
 | Incendio | 3 | 4 | 3 de daño |
 | Protego | 1 | Tú | Fuera de tu turno, evita 2 de daño |
-| Accio | 2 | 4 | Explora un mueble lejano. Gasta tu interacción |
+| Accio | 2 | 4 | Explora un mueble lejano. Gasta tu interacción. A oscuras necesita Lumos |
 | Revelio | 1 | 4 | Mira 2 fichas o descubre un paso secreto |
 | Depulso | 1 | 3 | Empuja a una criatura 2 casillas |
 | Bombarda | 4 | 4 | 4 de daño o derriba un muro agrietado |
 | Desmaius | 3 | 3 | 2 de daño y la criatura pierde su próximo turno |
 | Expecto Patronum | 2 | 5 | Expulsa a un dementor. Solo en su aventura |
+| Lumos | 1 | Tú | Luz hasta el final de tu turno: puedes explorar y rastrear a oscuras |
+| Reparo | 1 | 2 | Arregla una puerta derrumbada |
 
-El alcance se cuenta en casillas, sin diagonales. Además tienes que **ver** a la criatura: las paredes, las puertas cerradas y los muebles tapan la vista. Los compañeros y las criaturas no tapan.
+El alcance se cuenta en casillas, sin diagonales. Además tienes que **ver** a la criatura o la puerta: las paredes, las puertas cerradas y los muebles tapan la vista. Los compañeros y las criaturas no tapan.
+
+**Hechizo en pareja.** Si un compañero está en la casilla de al lado, puede pagar la mitad del hechizo, redondeando hacia abajo. Por ejemplo, Incendio (3) lo pagáis 2 + 1 y Bombarda (4), 2 + 2. Los hechizos de 1 no se reparten. Si el hechizo no hace nada, la magia vuelve a los dos.
 
 **Objetos de un uso.** Llave, poción curativa (2 corazones), poción azul (2 de magia), chocolate (1 corazón y 1 magia) y traslador (te lleva a un lugar donde ya estuviste). Puedes usar las pociones contigo o con un compañero que esté a tu lado.
 
@@ -519,11 +649,13 @@ El alcance se cuenta en casillas, sin diagonales. Además tienes que **ver** a l
 
 ### Criaturas y combate
 
-Cuando todos los estudiantes han jugado, juegan las criaturas, una detrás de otra.
+Cuando todos los estudiantes han jugado, actúan los amigos y después las criaturas, una detrás de otra.
 
 - La mayoría solo te persigue si **te ve** y estás lo bastante cerca.
 - El troll, el dragón y los dementores **siempre saben dónde estás**.
 - Una criatura se mueve hacia ti y, si llega, te ataca. Su daño se aplica sin tirar dados.
+- **Si no ve a nadie, deambula:** avanza 2 pasos hacia el estudiante más cercano, sin atacar. A quien lleva la capa no lo busca.
+- **El troll derriba las puertas abiertas** por las que pasa. Quedan escombros hasta que alguien lance Reparo. Nunca deja un lugar sin salida.
 - Tú atacas con hechizos. Cuando una criatura llega a cero, cae y robas tantas cartas como su botín.
 
 | Criatura | Vida | Daño | Lo especial |
@@ -534,14 +666,24 @@ Cuando todos los estudiantes han jugado, juegan las criaturas, una detrás de ot
 | Armadura | 4 | 2 | Con 5 o más en el dado, quita 1 al daño que recibe |
 | Lobo | 3 | 2 | Muy rápido: 5 pasos |
 | Planta | 2 | 1 | No se mueve |
-| Troll | 6 | 3 | Siempre te encuentra |
+| Troll | 6 | 3 | Siempre te encuentra y derriba puertas |
 | Mago oscuro | 4 | 2 | Ataca desde 3 casillas y abre cerraduras |
 | Espectro | 3 | 1 | Atraviesa puertas cerradas |
+
+### Criaturas amigas
+
+Dos acontecimientos traen un amigo. Acompaña hasta el amanecer al estudiante que tenga menos corazones y le sigue a todas partes.
+
+- **Hipogrifo:** en cada ronda ataca a la criatura más cercana que vea a 3 casillas o menos. Hace 2 de daño. Si la derrota, el botín es para su compañero.
+- **Unicornio:** en cada ronda cura 1 corazón a su compañero.
+
+Si su compañero cae, el amigo se va.
 
 ### Caer y volver
 
 - Si te quedas sin corazones, sales del tablero. Conservas tus cartas.
-- Vuelves en el siguiente amanecer, en la Enfermería, con toda la vida y la magia.
+- Vuelves al empezar la ronda siguiente, en la Enfermería, con la mitad de tus corazones (redondeando hacia arriba). Juegas tu turno antes que las criaturas.
+- Truco: la actividad de la Enfermería te cura del todo, si no la has usado hoy.
 - Mientras tanto, la partida sigue. ¡Anima a tu equipo!
 
 ### Los 16 lugares
@@ -562,7 +704,7 @@ Cada lugar tiene una actividad. Para usarla, ponte en su centro o al lado. Gasta
 | Gran Comedor | Todos los que estén aquí recuperan 1 corazón y 1 de magia |
 | Enfermería | Recupera toda tu vida |
 | Encantamientos | Mira las 3 primeras cartas del mazo; deja una arriba |
-| Mazmorras | Saca una criatura aquí. ¡Cuidado! |
+| Mazmorras | Saca una criatura aquí. ¡Cuidado! Siempre está a oscuras |
 | Sala de los Menesteres | Recupera un objeto de un uso descartado |
 | Torre de Astronomía | Mira los 2 próximos acontecimientos |
 | Galería de retratos | Viaja a la biblioteca |
@@ -573,36 +715,74 @@ Si no quieres explorar ni usar el lugar, puedes descansar. Recuperas 2 corazones
 
 ### Acontecimientos y misión secundaria
 
-- Cada amanecer y cada anochecer la aplicación muestra un acontecimiento. La mayoría ayudan; algunos traen problemas.
+- Cada amanecer y cada anochecer la aplicación muestra un acontecimiento. La mayoría ayudan; algunos traen problemas y dos traen amigos.
 - Siempre hay una misión secundaria para todo el equipo. Cuando la cumplís, quien hizo la última acción gana el premio: cartas, magia, vida o mirar fichas.
 
-### Las cuatro aventuras
+### La copa de las casas
+
+Mientras jugáis, cada casa suma puntos:
+
+- 1 punto por cada mueble que explora y vacía.
+- Tantos puntos como el botín de cada criatura que derrota.
+- 2 puntos por cada misión secundaria que completa.
+
+La aplicación muestra la clasificación en la misión y al final. Es solo un pique amistoso: la victoria o la derrota siguen siendo de todo el equipo. Con una sola casa en juego no se muestra.
+
+### Las cinco aventuras
 
 | Aventura | Para ganar | Se pierde si… |
 | --- | --- | --- |
-| El despertar del dragón | Derrotar al dragón. Aparece al sacar criaturas: rastrea o usa las Mazmorras | Acaba el día 5 y sigue vivo |
-| La llegada de los dementores | Derrotar o expulsar a todos. Llegan al lago la noche del día 5 | No se pierde |
-| La invasión de las arañas | Derrotar a todas las arañas marcadas. Salen del bosque la mañana del día 3 | Una araña marcada entra en el castillo |
-| El castillo maldito | Encontrar 3 trozos del espejo y llevarlos a la Torre de Astronomía | No se pierde |
+| El despertar del dragón | Derrotar al dragón. En modo normal aparece al sacar criaturas: rastrea o usa las Mazmorras. En fácil aterriza en los Terrenos la tarde del penúltimo día | Acaba el último día y sigue vivo |
+| La llegada de los dementores | Derrotar o expulsar a todos. Llegan al lago la noche del último día | Acaba el plazo y queda algún dementor |
+| La invasión de las arañas | Derrotar a todas las arañas marcadas. Salen del bosque por la mañana | Una araña marcada entra en el castillo |
+| El castillo maldito | Encontrar 3 trozos del espejo y llevarlos a la Torre de Astronomía | Acaba el plazo y el espejo sigue roto |
+| El compañero perdido | Encontrar a Nico, escondido en un mueble del Bosque o del Claro, y llevarlo hasta el castillo | Acaba el plazo y Nico sigue fuera |
+
+Los días de cada aventura según la duración:
+
+| Aventura | Normal (5 días) | Corta (3 días) |
+| --- | --- | --- |
+| Dragón: plazo | Fin del día 5 | Fin del día 3 |
+| Dragón en fácil: llega | Tarde del día 4 | Tarde del día 2 |
+| Dementores: llegan / plazo | Noche del día 5 / fin del día 7 | Noche del día 3 / fin del día 4 |
+| Arañas: salen | Mañana del día 3 | Mañana del día 2 |
+| Castillo maldito: plazo | Fin del día 7 | Fin del día 4 |
+| Compañero perdido: plazo | Fin del día 5 (6 en fácil) | Fin del día 3 (4 en fácil) |
 
 En el castillo maldito, cada noche se cierra una puerta del castillo hasta el amanecer.
+
+**Cómo se rescata a Nico.**
+
+- Explorad muebles del Bosque y del Claro. Cada vez que falláis, la aplicación descarta otro escondite. Mirar fichas también ayuda.
+- Cuando encontráis a Nico, aparece de la mano de quien lo ha encontrado. Con él salen lobos: uno por cada dos estudiantes.
+- Nico sigue a su guía paso a paso. Si su guía cae o viaja de golpe, Nico se queda solo donde está.
+- Para llevarlo otra vez, poneos a su lado y pulsad «Llevar a Nico de la mano». Es gratis.
+- Ganáis en cuanto Nico entra en el castillo.
+
+### El tablero clásico
+
+Es el mismo juego en 16 salas cuadradas de 8 × 8, en 4 filas de 4. Las 8 de arriba son el exterior y las 8 de abajo, el castillo. Cada sala tiene 4 muebles cerca del centro. Las salas se comunican por el centro de cada pared. Tiene dos puertas con cerradura, un paso secreto, un muro agrietado y una puerta nocturna, como el castillo. Es más fácil calcular distancias en él, así que es el mejor para aprender.
 
 ### Consejos para jugar con niños
 
 - En la primera partida, que un adulto lleve la aplicación y lea las cartas.
-- Empezad con la invasión de las arañas o los dementores: se entienden muy bien.
+- Empezad en modo fácil, versión corta y tablero clásico.
+- Empezad con la invasión de las arañas, los dementores o el compañero perdido: se entienden muy bien.
 - Antes de explorar, mirad. Ahorra viajes a muebles vacíos.
-- Guardad siempre una poción o algo de magia para defenderos.
-- Moveos en parejas cuando haya criaturas fuertes.
+- Guardad una carta de Lumos para la noche y algo de magia para defenderos.
+- Moveos en parejas cuando haya criaturas fuertes: además podéis pagar los hechizos entre los dos.
 - Cada jugador decide su turno. Los demás pueden aconsejar, no mandar.
-- Si alguien cae, dadle un papel: que lea los acontecimientos o mueva las criaturas.
+- Si alguien cae, dadle un papel: que lea los acontecimientos o mueva la ficha del contador.
 
 ### Resumen de un vistazo
 
-- **Tu turno:** endereza 1 magia → tira 1D6 + 3 → muévete → 1 interacción → acciones gratis.
+- **Antes de empezar:** modo (normal o fácil), duración (5 o 3 días) y tablero.
+- **Tu turno:** endereza 1 magia → tira 1D6 + 4 → muévete → 1 interacción → acciones gratis.
 - **Interacción:** explorar, actividad del lugar, descansar o rastrear.
-- **Gratis:** hechizos, objetos, abrir cerraduras, pasar objetos.
-- **Día:** mañana, tarde, noche, medianoche. Al amanecer, magia llena.
-- **Ronda:** todos los estudiantes y después las criaturas.
-- **Caer:** fuera hasta el amanecer; vuelves en la Enfermería.
-- **Ganar:** cumplir la aventura todos juntos.
+- **Gratis:** hechizos (solo o en pareja), objetos, abrir cerraduras, pasar objetos, llevar a Nico.
+- **Día:** mañana, tarde, noche, medianoche. Al amanecer, magia llena. Al anochecer, llegan criaturas y fuera se hace de noche.
+- **Ronda:** todos los estudiantes, después los amigos y después las criaturas.
+- **A oscuras:** sin Lumos no se explora ni se rastrea.
+- **Ficha vacía:** 1 de magia, o 1 corazón si la magia está llena.
+- **Caer:** fuera hasta la ronda siguiente; vuelves en la Enfermería con media vida.
+- **Ganar:** cumplir la aventura todos juntos. La copa de las casas es solo un pique.

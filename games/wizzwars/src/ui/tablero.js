@@ -7,8 +7,30 @@ const MARCO_CRIATURA = { invasion: '#ff3b3b', oleada: '#b9d3ea', dragon: '#ffd23
 
 export function crearTablero(lienzo, { cat, consultas, colorCasa, alTocar }) {
   const ctx = lienzo.getContext('2d');
-  const textura = texturaPlano(cat, consultas.sectorDe);
-  const { ancho, alto, clave } = cat.mapa;
+  let textura = texturaPlano(cat, consultas.sectorDe);
+  let { ancho, alto, clave } = cat.mapa;
+  let celdasSector = agruparCeldas();
+
+  // Casillas de cada sector (para sombrear los lugares a oscuras)
+  function agruparCeldas() {
+    const grupos = Array.from({ length: 17 }, () => []);
+    for (let y = 0; y < cat.mapa.alto; y++) for (let x = 0; x < cat.mapa.ancho; x++) {
+      const n = consultas.sectorDe(x, y);
+      if (n) grupos[n].push([x, y]);
+    }
+    return grupos;
+  }
+
+  // Otra partida con otro mapa: se cambia el plano sin crear otro lienzo
+  function cambiarMapa(nuevo) {
+    if (nuevo.cat === cat) return;
+    cat = nuevo.cat;
+    consultas = nuevo.consultas;
+    textura = texturaPlano(cat, consultas.sectorDe);
+    ({ ancho, alto, clave } = cat.mapa);
+    celdasSector = agruparCeldas();
+    verTodo();
+  }
   const cam = { e: 28, ox: 0, oy: 0 };
   let vw = 1, vh = 1, dpr = 1;
   let estado = null;
@@ -274,6 +296,15 @@ export function crearTablero(lienzo, { cat, consultas, colorCasa, alTocar }) {
           barra(p, 0.16, 0.84, G * 0.35, p.tipo === 'secreta' ? '#4d2a6e' : p.tipo === 'nocturna' ? '#3a4a9a' : '#6b4426');
         }
       }
+      if (e.roto) {
+        // Escombros que dejó el troll
+        barra(p, -0.05, 1.05, G * 1.3, '#5a5160');
+        ctx.fillStyle = '#9a909e';
+        for (const [a, b] of [[0.2, -0.15], [0.38, 0.12], [0.55, -0.08], [0.72, 0.16], [0.86, -0.12]]) {
+          const [x, y] = p.lado === 'E' ? [cx + b * cam.e, cy + (a - 0.5) * cam.e] : [cx + (a - 0.5) * cam.e, cy + b * cam.e];
+          ctx.fillRect(x - cam.e * 0.07, y - cam.e * 0.07, cam.e * 0.14, cam.e * 0.14);
+        }
+      }
       if (e.maldito) {
         barra(p, -0.05, 1.05, G * 1.2, '#8a3cd0dd');
         ctx.fillStyle = '#e0a0ff';
@@ -384,6 +415,16 @@ export function crearTablero(lienzo, { cat, consultas, colorCasa, alTocar }) {
       ctx.fillRect(sx + cam.e * 0.1, sy + cam.e * 0.86, ancho * fr, Math.max(2, cam.e * 0.1));
       if (k.pierde) texto('z', x, y, { tam: 0.36, dx: 0.86, dy: 0.14, color: '#a8c8ff' });
     }
+    for (const a of estado.aliados || []) {
+      if (a.tipo === 'perdido') {
+        disco(a.x, a.y, '#3b3326', '#fff4d8', 0.44);
+        ponerSprite(sprite('estudiante', { h: '#b08a5a', d: '#6b5232' }), a.x, a.y, 0.7);
+        if (cam.e >= 22) texto('N', a.x, a.y, { tam: 0.3, dx: 0.14, dy: 0.14 });
+      } else {
+        disco(a.x, a.y, '#1d3a2a', '#7cffb0', 0.44);
+        ponerSprite(sprite(a.tipo), a.x, a.y, 0.76);
+      }
+    }
     const turno = estado.turno && estado.turno.jugador;
     for (const j of estado.jugadores) {
       if (!j.activo) continue;
@@ -460,6 +501,15 @@ export function crearTablero(lienzo, { cat, consultas, colorCasa, alTocar }) {
     ctx.stroke();
   }
 
+  // Lugares a oscuras (solo se explora con Lumos): sombra bajo las figuras
+  function dibujarOscuridad() {
+    ctx.fillStyle = '#00000059';
+    for (let n = 1; n <= 16; n++) {
+      if (!consultas.aOscuras(estado, n)) continue;
+      for (const [x, y] of celdasSector[n]) ctx.fillRect(cam.ox + x * cam.e, cam.oy + y * cam.e, cam.e + 0.5, cam.e + 0.5);
+    }
+  }
+
   function dibujar() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.imageSmoothingEnabled = false;
@@ -470,6 +520,7 @@ export function crearTablero(lienzo, { cat, consultas, colorCasa, alTocar }) {
     dibujarPasos();
     dibujarMuebles();
     dibujarCentros();
+    dibujarOscuridad();
     dibujarCapas();
     dibujarPiezas();
     dibujarNombres();
@@ -510,6 +561,7 @@ export function crearTablero(lienzo, { cat, consultas, colorCasa, alTocar }) {
     zoom(f) { zoomEn(vw / 2, vh / 2, cam.e * f); },
     animarCriaturas,
     redibujar: pedirDibujo,
-    clave
+    cambiarMapa,
+    clave: (x, y) => clave(x, y)
   };
 }

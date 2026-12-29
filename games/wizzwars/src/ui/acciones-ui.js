@@ -4,7 +4,15 @@
 export const ICONO_TIPO = { inicial: '⚡', hechizo: '⚡', especial: '🌟', consumible: '🧪', equipo: '🛡️', ayuda: '🤝', mejora: '✨' };
 export const ICONO_FASE = ['🌅', '☀️', '🌙', '🌑'];
 const OFENSIVOS = ['MAG01', 'MAG03', 'MAG07', 'MAG08', 'MAG09', 'MAG10'];
-const CAMBIOS_SELF = ['MAG14', 'MAG21', 'MAG23', 'MAG24', 'MAG25'];
+const CAMBIOS_SELF = ['MAG14', 'MAG21', 'MAG23', 'MAG24', 'MAG25', 'MAG28'];
+export const NOMBRE_ALIADO = { perdido: 'Nico, el compañero perdido', hipogrifo: 'Hipogrifo amigo', unicornio: 'Unicornio amigo' };
+
+// Etiqueta de coste de un hechizo, con el reparto si se paga en pareja (el compañero pone la mitad, redondeando hacia abajo)
+function etiquetaCoste(cat, s, j, tipo, pareja) {
+  const total = coste(cat, s, j, tipo);
+  const parte = pareja ? Math.floor(total / 2) : 0;
+  return parte ? `${total - parte}✨ + ${parte}✨ 👫` : `${total}✨`;
+}
 
 export const jugadorTurno = s => (s.turno ? s.jugadores.find(j => j.id === s.turno.jugador) : null);
 
@@ -56,6 +64,7 @@ export function infoCelda(ui, s, x, y) {
   const anadir = (etiqueta, accion, extra = {}) => acciones.push({ etiqueta, accion, ...extra });
 
   const estudiante = s.jugadores.find(a => a.activo && a.x === x && a.y === y);
+  const aliado = (s.aliados || []).find(a => a.x === x && a.y === y);
   const criatura = s.criaturas.find(k => k.x === x && k.y === y);
   const punto = cat.mapa.puntoPorCelda.get(cat.mapa.clave(x, y));
   const iCentro = cat.mapa.centros.findIndex(([cx, cy]) => cx === x && cy === y);
@@ -64,6 +73,17 @@ export function infoCelda(ui, s, x, y) {
   if (estudiante) {
     titulo = `${estudiante.nombre}${estudiante.id === (j && j.id) ? ' (su turno)' : ''}`;
     lineas.push(`❤️ ${estudiante.vida}/${estudiante.vidaMax} · ✨ ${estudiante.magia}/${estudiante.magiaMax} · 🎒 ${estudiante.objetos.length}/${cat.config.objetos} · 🤝 ${estudiante.ayudas.length}/${cat.config.ayudas}`);
+  }
+  if (aliado) {
+    titulo = NOMBRE_ALIADO[aliado.tipo] || 'Acompañante';
+    const guia = aliado.guia && s.jugadores.find(a => a.id === aliado.guia);
+    if (aliado.tipo === 'perdido') {
+      lineas.push(guia ? `🤝 Va de la mano de ${guia.nombre}` : '🧒 Está solo: ponte a su lado y llévalo de la mano');
+      lineas.push('🏰 Hay que llevarlo hasta el castillo. No viaja con magia.');
+    } else {
+      lineas.push(`🤝 Acompaña a ${guia ? guia.nombre : 'nadie'} hasta el amanecer`);
+      lineas.push(aliado.tipo === 'hipogrifo' ? `⚔️ Antes de las criaturas ataca a la más cercana que vea (${cat.config.aliados.hipogrifo.dano} daños, alcance ${cat.config.aliados.hipogrifo.alcance})` : `💖 Antes de las criaturas cura ${cat.config.aliados.unicornio.cura} corazón a quien acompaña`);
+    }
   }
   if (criatura) {
     const d = cat.criaturas[criatura.tipo];
@@ -77,7 +97,7 @@ export function infoCelda(ui, s, x, y) {
     if (p && !p.espera) {
       plan = [{ x, y }, ...p.ruta];
       const obj = p.objetivo && s.jugadores.find(a => a.id === p.objetivo);
-      lineas.push(p.marcha ? `➡️ Avanzará ${p.ruta.length} pasos hacia el castillo` : `➡️ Irá a por ${obj.nombre}${p.ataca ? ' y atacará' : ''}`);
+      lineas.push(p.marcha ? `➡️ Avanzará ${p.ruta.length} pasos hacia el castillo` : p.deambula ? `👣 No ve a nadie: deambulará ${p.ruta.length} pasos hacia ${obj.nombre}` : `➡️ Irá a por ${obj.nombre}${p.ataca ? ' y atacará' : ''}`);
     } else if (p) lineas.push(`💤 ${p.motivo}: esperará`);
   }
   if (punto) {
@@ -87,7 +107,8 @@ export function infoCelda(ui, s, x, y) {
     if (!e.ficha) lineas.push(s.rastreosHoy.includes(punto) ? '✖️ Agotado · ya rastreado hoy' : '✖️ Agotado · se puede rastrear (atrae una criatura)');
     else if (e.conocida) lineas.push(`👁️ Ficha conocida: ${['vacía', 'una carta', 'dos cartas', 'tres cartas'][s.fichas[e.ficha]]}`);
     else lineas.push('✨ Ficha oculta: explórala desde una casilla que comparta lado');
-    if (q.candidatoMision(s, punto)) lineas.push('🌙 Aquí podría estar un fragmento del espejo');
+    if (q.aOscuras(s, cat.mapa.puntoPorId[punto].sala)) lineas.push('🌑 A oscuras: para explorar o rastrear aquí necesitas Lumos');
+    if (q.candidatoMision(s, punto)) lineas.push(s.mision.id === 'AVE05' ? '🧒 Nico podría estar escondido aquí' : '🌙 Aquí podría estar un fragmento del espejo');
   }
   if (iCentro >= 0) {
     const lugar = cat.lugarPorSector[iCentro + 1];
@@ -95,7 +116,7 @@ export function infoCelda(ui, s, x, y) {
     lineas.push('🏛️ ' + lugar.actividad);
     if (j && (s.actividadesHoy[j.id] || []).includes(iCentro + 1)) lineas.push(`Ya la ha usado ${j.nombre} hoy`);
   }
-  if (!estudiante && !criatura && !punto && iCentro < 0) {
+  if (!estudiante && !criatura && !aliado && !punto && iCentro < 0) {
     const castillo = cat.mapa.castilloPorCelda[cat.mapa.clave(x, y)];
     if (t === '#') { titulo = castillo ? 'Piedra' : 'Árboles'; lineas.push('No se puede pasar'); }
     if (t === ',') { titulo = 'Fuera del mapa'; }
@@ -110,15 +131,17 @@ export function infoCelda(ui, s, x, y) {
   const objetos = porTipo(s, [...j.objetos, ...j.ayudas]);
   const lanzarSi = (tipos, objetivo) => {
     for (const h of hechizos) if (tipos.includes(h.tipo)) {
-      anadir(`${ICONO_TIPO[cat.magia[h.tipo].tipo]} ${cat.magia[h.tipo].nombre} · ${coste(cat, s, j, h.tipo)}✨`, { tipo: 'lanzar', carta: h.carta, objetivo });
+      anadir(`${ICONO_TIPO[cat.magia[h.tipo].tipo]} ${cat.magia[h.tipo].nombre} · ${etiquetaCoste(cat, s, j, h.tipo, ui.pareja)}`, conPareja(ui, { tipo: 'lanzar', carta: h.carta, objetivo }));
     }
   };
   const usarSi = (tipos, objetivo) => {
     for (const o of objetos) if (tipos.includes(o.tipo)) anadir(`🎒 ${cat.magia[o.tipo].nombre}`, { tipo: 'usar', carta: o.carta, objetivo });
   };
 
+  if (aliado && aliado.tipo === 'perdido' && aliado.guia !== j.id) anadir('🤝 Llevar a Nico de la mano', { tipo: 'guiar', aliado: aliado.id }, { principal: true });
+
   // Mover
-  const libre = !estudiante && !criatura && t === '.';
+  const libre = !estudiante && !criatura && !aliado && t === '.';
   if (libre) {
     const r = q.ruta(s, x, y);
     if (r.ruta) ruta = [{ x: j.x, y: j.y }, ...r.ruta];
@@ -150,6 +173,7 @@ export function infoCelda(ui, s, x, y) {
     usarSi(CAMBIOS_SELF, undefined);
     usarSi(['MAG12', 'MAG13'], { jugador: j.id });
     lanzarSi(['MAG06'], { mirar: true });
+    lanzarSi(['MAG28'], undefined);
     for (const o of objetos) {
       if (o.tipo === 'MAG15') acciones.push({ etiqueta: '🎒 Traslador', elegir: 'sector', base: { tipo: 'usar', carta: o.carta } });
       if (o.tipo === 'MAG22') acciones.push({ etiqueta: '🎒 Lechuza', elegir: 'envio', base: { tipo: 'usar', carta: o.carta }, enObjetivo: true });
@@ -161,6 +185,11 @@ export function infoCelda(ui, s, x, y) {
 
   validar(motor, s, acciones);
   return { titulo, lineas, acciones, plan, ruta };
+}
+
+// Si se ha elegido pagar en pareja, los hechizos lo llevan (si el compañero ya no puede, el motor lo dirá)
+export function conPareja(ui, accion) {
+  return ui.pareja && accion.tipo === 'lanzar' ? { ...accion, pareja: ui.pareja } : accion;
 }
 
 // Valida cada acción con el motor (sin aplicarla)
@@ -196,14 +225,15 @@ export function infoPaso(ui, s, i) {
   if (p.tipo === 'nocturna') lineas.push(abierto ? '🌙 Abierta (noche y medianoche)' : '🌙 Solo se abre en noche y medianoche');
   if (p.tipo === 'secreta' && e.revelado) lineas.push('🕯️ Revelado');
   if (e.maldito) lineas.push('🕯️ Borrado por la maldición hasta el amanecer');
+  if (e.roto) lineas.push('🧱 Derrumbada por el troll: hay escombros. Reparo la arregla');
   if (p.entrada && !oculto) lineas.push('🏰 Entrada al castillo');
   if (!j || s.pendiente || s.resultado) return { titulo, lineas, acciones, paso: i };
 
   const anadir = (etiqueta, accion) => acciones.push({ etiqueta, accion });
   const objetivo = { paso: i };
   for (const h of porTipo(s, j.hechizos)) {
-    const lanzar = h.tipo === 'MAG02' && p.tipo === 'cerrada' || h.tipo === 'MAG06' && p.tipo === 'secreta' || h.tipo === 'MAG08' && p.tipo === 'agrietado';
-    if (lanzar) anadir(`${ICONO_TIPO[cat.magia[h.tipo].tipo]} ${cat.magia[h.tipo].nombre} · ${coste(cat, s, j, h.tipo)}✨`, { tipo: 'lanzar', carta: h.carta, objetivo });
+    const lanzar = h.tipo === 'MAG02' && p.tipo === 'cerrada' || h.tipo === 'MAG06' && p.tipo === 'secreta' || h.tipo === 'MAG08' && p.tipo === 'agrietado' || h.tipo === 'MAG29' && e.roto;
+    if (lanzar) anadir(`${ICONO_TIPO[cat.magia[h.tipo].tipo]} ${cat.magia[h.tipo].nombre} · ${etiquetaCoste(cat, s, j, h.tipo, ui.pareja)}`, conPareja(ui, { tipo: 'lanzar', carta: h.carta, objetivo }));
   }
   if (p.tipo === 'cerrada') {
     for (const o of porTipo(s, [...j.objetos, ...j.ayudas])) if (['MAG11', 'MAG19'].includes(o.tipo)) anadir(`🎒 ${cat.magia[o.tipo].nombre}`, { tipo: 'usar', carta: o.carta, objetivo });
@@ -219,7 +249,7 @@ export function objetivosCarta(ui, s, carta) {
   const tipo = s.cartas[carta];
   const j = jugadorTurno(s);
   const esHechizo = j.hechizos.includes(carta);
-  const base = { tipo: esHechizo ? 'lanzar' : 'usar', carta };
+  const base = conPareja(ui, { tipo: esHechizo ? 'lanzar' : 'usar', carta });
   const candidatos = [];
   const anadir = (x, y, objetivo) => candidatos.push({ x, y, accion: { ...base, objetivo } });
   const anadirPaso = (i, objetivo) => candidatos.push({ paso: i, accion: { ...base, objetivo } });
@@ -231,6 +261,7 @@ export function objetivosCarta(ui, s, carta) {
   }
   if (tipo === 'MAG05') for (const p of cat.mapa.puntos) anadir(p.x, p.y, { punto: p.id });
   if (tipo === 'MAG06') cat.mapa.pasos.forEach((p, i) => { if (p.tipo === 'secreta') anadirPaso(i, { paso: i }); });
+  if (tipo === 'MAG29') s.pasos.forEach((e, i) => { if (e.roto) anadirPaso(i, { paso: i }); });
   if (['MAG12', 'MAG13'].includes(tipo)) for (const a of s.jugadores) if (a.activo) anadir(a.x, a.y, { jugador: a.id });
   const validos = candidatos.filter(c => motor.probar(s, c.accion).valida);
   const motivo = !validos.length && candidatos.length ? motor.probar(s, candidatos[0].accion).motivo : null;
@@ -241,7 +272,7 @@ export function objetivosCarta(ui, s, carta) {
 export function modoCarta(s, carta) {
   const tipo = s.cartas[carta];
   if (['MAG01', 'MAG03', 'MAG07', 'MAG09', 'MAG10', 'MAG02', 'MAG11', 'MAG19', 'MAG05', 'MAG12', 'MAG13'].includes(tipo)) return 'apuntar';
-  if (tipo === 'MAG08') return 'apuntar';
+  if (tipo === 'MAG08' || tipo === 'MAG29') return 'apuntar';
   if (tipo === 'MAG06') return 'revelio';
   if (tipo === 'MAG15') return 'sector';
   if (tipo === 'MAG22') return 'envio';

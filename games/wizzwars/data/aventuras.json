@@ -2,10 +2,10 @@
   {
     "id": "AVE01",
     "nombre": "El despertar del dragón",
-    "preparación": "Barajar el dragón entre las primeras 8 criaturas tras preparar el tablero",
+    "preparación": "Normal: barajar el dragón entre las primeras 8 criaturas (hay que rastrear para encontrarlo). Fácil: llega solo la tarde del penúltimo día",
     "victoria": "Derrotar al dragón",
-    "derrota": "Fin del día 5 sin derrotarlo",
-    "historia": "Hay huellas quemadas en los jardines. Rastreemos el castillo antes de que acabe la quinta noche.",
+    "derrota": "Fin del último día sin derrotarlo",
+    "historia": "Hay huellas quemadas en los jardines. Rastreemos el castillo antes de que acabe el último día.",
     "lema": "En busca del rugido"
   },
   {
@@ -13,8 +13,8 @@
     "nombre": "La llegada de los dementores",
     "preparación": "Mezclar 3 Patronum en el mazo mágico y preparar N+1 dementores",
     "victoria": "Eliminar o expulsar toda la oleada",
-    "derrota": "Sin plazo",
-    "historia": "Al caer la quinta noche llegará el frío. Buscad magia mientras haya luz.",
+    "derrota": "Fin del plazo sin acabar con la oleada",
+    "historia": "Al caer la última noche llegará el frío. Buscad magia mientras haya luz.",
     "lema": "La guardia del lago"
   },
   {
@@ -31,8 +31,17 @@
     "nombre": "El castillo maldito",
     "preparación": "Ocultar tres fragmentos en el mapa",
     "victoria": "Unir los tres fragmentos en la torre",
-    "derrota": "Sin plazo",
+    "derrota": "Fin del plazo sin restaurar el espejo",
     "historia": "Cada noche se borra un camino del castillo. Tres trozos del espejo de la torre pueden devolverlo.",
     "lema": "Tres piezas de luna"
+  },
+  {
+    "id": "AVE05",
+    "nombre": "El compañero perdido",
+    "preparación": "Esconder a Nico en un mueble del Bosque o del Claro",
+    "victoria": "Llevar a Nico hasta el castillo",
+    "derrota": "Fin del plazo sin llevarlo al castillo",
+    "historia": "Nico se adentró en el bosque y no ha vuelto. Encontradlo y traedlo al castillo antes de que se acabe el tiempo.",
+    "lema": "Nadie se queda atrás"
   }
 ]

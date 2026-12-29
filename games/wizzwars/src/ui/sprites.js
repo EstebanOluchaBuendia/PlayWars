@@ -25,6 +25,8 @@ const SPRITES = {
   tronco: { filas: ['........', '........', '.bbbbbd.', 'bbbbbbll', 'bbbbbbld', '.bbbbbd.', '........', '........'], paleta: { b: '#7a4f2a', d: '#4a2e18', l: '#c49a62' } },
   roca: { filas: ['........', '..llgg..', '.lgggggd', 'lgggggdd', 'gggggddd', '.dddddd.', '........', '........'], paleta: { g: '#8b8a94', l: '#bdbcc6', d: '#5a5962' } },
   arbusto: { filas: ['..gllg..', '.glggrg.', 'gglgggdg', 'ggrggggd', 'gggggrgd', '.gggddd.', '..dddd..', '........'], paleta: { g: '#3f8f45', l: '#6cc070', d: '#24572a', r: '#e24a5a' } },
+  hipogrifo: { filas: ['......w.', '....wwyk', '...wwww.', 'bbbwwwy.', 'bbbbbb..', '.bbbbb..', '.b.b.b..', '.b...b..'], paleta: { w: '#f0ead8', y: '#e8b03a', k: '#1a1424', b: '#8a6440' } },
+  unicornio: { filas: ['.....y..', '....ww..', '...wwkw.', 'pwwwwww.', 'pwwwwww.', '.wwwww..', '.w.w.w..', '.w...w..'], paleta: { w: '#fbf7ff', y: '#ffd23f', k: '#1a1424', p: '#e98ad8' } },
   candado: { filas: ['..yyy...', '.y...y..', '.y...y..', 'yyyyyyy.', 'yyykyyy.', 'yyykyyy.', 'yyyyyyy.', '........'], paleta: { y: '#ffd23f', k: '#3a2a10' } },
 };
 

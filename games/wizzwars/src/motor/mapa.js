@@ -89,14 +89,28 @@ export function criaturaEn(s, x, y) {
   return s.criaturas.find(c => c.x === x && c.y === y) || null;
 }
 
-export const hayPiezaEn = (s, x, y) => !!(jugadorEn(s, x, y) || criaturaEn(s, x, y));
+// Acompañantes: el compañero perdido de la aventura y las criaturas amigas.
+export function aliadoEn(s, x, y) {
+  return (s.aliados || []).find(a => a.x === x && a.y === y) || null;
+}
+
+export const hayPiezaEn = (s, x, y) => !!(jugadorEn(s, x, y) || criaturaEn(s, x, y) || aliadoEn(s, x, y));
+
+// ---------- Oscuridad ----------
+// De noche, los lugares de fuera quedan a oscuras; algunos (las mazmorras) lo están siempre.
+export function aOscuras(s, cat, sector) {
+  const o = cat.config.oscuridad;
+  if (!o || !sector) return false;
+  if (o.siempre.includes(sector)) return true;
+  return o.fases.includes(s.fase) && o.sectoresNoche.includes(sector);
+}
 
 // ---------- Pasos ----------
 
 export function pasoAbierto(s, cat, i) {
   const def = cat.mapa.pasos[i];
   const e = s.pasos[i];
-  if (e.maldito) return false;
+  if (e.maldito || e.roto) return false;
   switch (def.tipo) {
     case 'camino':
     case 'abierta':
@@ -113,11 +127,11 @@ export function pasoAbierto(s, cat, i) {
   }
 }
 
-// Puertas que el espectro cruza sin abrir: cerraduras, la puerta nocturna y los pasos malditos.
+// Puertas que el espectro cruza sin abrir: cerraduras, la puerta nocturna, los pasos malditos y los derrumbados.
 export function esPuertaCerrada(s, cat, i) {
   if (pasoAbierto(s, cat, i)) return false;
   const def = cat.mapa.pasos[i];
-  return def.tipo === 'cerrada' || def.tipo === 'nocturna' || !!s.pasos[i].maldito;
+  return def.tipo === 'cerrada' || def.tipo === 'nocturna' || !!s.pasos[i].maldito || !!s.pasos[i].roto;
 }
 
 // ¿Está libre el borde entre (x, y) y su vecina en (dx, dy)? Los muros cortan; los pasos, si están cerrados.
@@ -263,6 +277,7 @@ export function rutaEstudiante(s, cat, jugador, x, y, pasosDisponibles = Infinit
   const otro = jugadorEn(s, x, y);
   if (otro && otro.id !== jugador.id) return { motivo: 'Un compañero ocupa esa casilla: puedes atravesarla, pero no quedarte' };
   if (otro && otro.id === jugador.id) return { motivo: 'Ya estás aquí' };
+  if (aliadoEn(s, x, y)) return { motivo: 'Hay un acompañante en esa casilla: puedes atravesarla, pero no quedarte' };
   const { dist, prev } = explorarEstudiante(s, cat, jugador);
   const d = dist.get(cat.mapa.clave(x, y));
   if (d === undefined) return { motivo: 'No hay camino libre hasta allí' };
@@ -281,7 +296,7 @@ export function criaturaPuedeIr(s, cat, criatura, desde, dx, dy) {
   if (k === BORDE.MURO) return false;
   if (k < 0 || pasoAbierto(s, cat, k)) return true;
   if (criatura.tipo === 'CRI09' && esPuertaCerrada(s, cat, k)) return true;
-  if (criatura.tipo === 'CRI08' && cat.mapa.pasos[k].tipo === 'cerrada' && !s.pasos[k].maldito) return true;
+  if (criatura.tipo === 'CRI08' && cat.mapa.pasos[k].tipo === 'cerrada' && !s.pasos[k].maldito && !s.pasos[k].roto) return true;
   return false;
 }
 

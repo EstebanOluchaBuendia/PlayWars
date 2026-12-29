@@ -52,10 +52,13 @@ export function recibirCarta(c, j, carta) {
     case 'hechizo':
     case 'especial':
       if (conoceHechizo(s, j, def.id)) {
-        // Sin mejora, canje ni robo extra: la copia se aparta hasta el final de la partida.
+        // La copia se aparta hasta el final de la partida y se roba otra carta en su lugar.
         s.perdidas.push(carta);
-        registrar(c, `📜 ${j.nombre} ya conoce ${def.nombre}: la copia se pierde`);
+        registrar(c, `📜 ${j.nombre} ya conoce ${def.nombre}: aparta la copia y roba otra carta`);
         emitir(c, { tipo: 'hechizoRepetido', jugador: j.id, carta });
+        const otra = sacarCartaMagia(c);
+        if (otra) recibirCarta(c, j, otra);
+        else registrar(c, 'Sin cartas mágicas en mazo ni descarte: no hay carta de repuesto', 'aviso');
       } else {
         j.hechizos.push(carta);
         registrar(c, `📜 ${j.nombre} aprende ${def.nombre}`);

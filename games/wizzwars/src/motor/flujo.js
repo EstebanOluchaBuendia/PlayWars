@@ -2,14 +2,15 @@
 // Rondas: apertura (amanecer/anochecer, secundaria, hitos, acontecimiento) → turnos → criaturas → cierre.
 // Las decisiones (descartar, reaccionar, elegir fichas o cartas) suspenden la cola hasta que se resuelven.
 
-import { barajar } from './azar.js';
-import { registrar, emitir, tirar, efectoActivo, nombreFase, criaturaPorId, jugadorPorId } from './nucleo.js';
+import { barajar, elegir } from './azar.js';
+import { registrar, emitir, tirar, efectoActivo, nombreFase, criaturaPorId, jugadorPorId, reglas } from './nucleo.js';
+import { actuarAliados, despedirAmigos } from './aliados.js';
 import { tieneEquipo, revisarCapacidad } from './cartas.js';
 import { activarCriatura } from './criaturas.js';
-import { perderVida, reintentarAplazadas } from './combate.js';
+import { perderVida, reintentarAplazadas, robarCriatura } from './combate.js';
 import { candidatosMirar, mirarPuntos, AMBITOS } from './exploracion.js';
 import { ejecutarEvento } from './efectos/eventos.js';
-import { centroDe, sueloLibreCercano } from './mapa.js';
+import { centroDe, sueloLibreCercano, sectorDe } from './mapa.js';
 
 const LIMITE_TAREAS = 20000;
 
@@ -32,19 +33,23 @@ function filtroAmbito(c, t) {
 const TAREAS = {
   ronda: c => iniciarRonda(c),
 
-  amanecer: c => {
+  // Quien cayó en una ronda anterior vuelve al empezar esta, en la enfermería y con media vida.
+  reaparecer: c => {
     const { s, cat } = c;
-    if (s.dia > 1) {
-      for (const j of s.jugadores.filter(x => !x.activo)) {
-        const centro = centroDe(cat, cat.config.enfermeria);
-        const pos = sueloLibreCercano(s, cat, centro.x, centro.y);
-        if (!pos) continue;
-        Object.assign(j, { activo: true, x: pos.x, y: pos.y, vida: j.vidaMax });
-        if (!j.visitados.includes(cat.config.enfermeria)) j.visitados.push(cat.config.enfermeria);
-        registrar(c, `🏥 ${j.nombre} reaparece en la enfermería con toda su vida`);
-        emitir(c, { tipo: 'reaparece', jugadorReaparece: j.id, x: pos.x, y: pos.y });
-      }
+    for (const j of s.jugadores.filter(x => !x.activo)) {
+      const centro = centroDe(cat, cat.config.enfermeria);
+      const pos = sueloLibreCercano(s, cat, centro.x, centro.y);
+      if (!pos) continue;
+      Object.assign(j, { activo: true, x: pos.x, y: pos.y, vida: Math.ceil(j.vidaMax / 2) });
+      if (!j.visitados.includes(cat.config.enfermeria)) j.visitados.push(cat.config.enfermeria);
+      registrar(c, `🏥 ${j.nombre} vuelve en la enfermería con ${j.vida} corazones`);
+      emitir(c, { tipo: 'reaparece', jugadorReaparece: j.id, x: pos.x, y: pos.y });
     }
+  },
+
+  amanecer: c => {
+    const { s } = c;
+    despedirAmigos(c);
     for (const j of s.jugadores) j.magia = j.magiaMax;
     s.actividadesHoy = {};
     s.rastreosHoy = [];
@@ -87,11 +92,34 @@ const TAREAS = {
     else s.cola.push({ t: 'criaturas' }, { t: 'finRonda' });
   },
 
+  // Al anochecer llegan criaturas del mazo (nunca el dragón) a lugares donde no hay nadie:
+  // una por cada dos estudiantes. Se pausan mientras dura la invasión de las arañas.
+  llegadas: c => {
+    const { s, cat } = c;
+    if (s.dia < reglas(c).primerDiaLlegadas) return;
+    const m = s.mision;
+    if (m.id === 'AVE03' && m.desplegada && s.criaturas.some(k => k.marca === 'invasion')) {
+      registrar(c, '🕷️ Con la invasión en marcha no llegan más criaturas esta noche');
+      return;
+    }
+    const ocupados = new Set([
+      ...s.jugadores.filter(j => j.activo).map(j => sectorDe(cat, j.x, j.y)),
+      ...s.aliados.map(a => sectorDe(cat, a.x, a.y)),
+      cat.config.enfermeria
+    ]);
+    const libres = Array.from({ length: 16 }, (_, i) => i + 1).filter(n => !ocupados.has(n));
+    const n = Math.ceil(s.jugadores.length / 2);
+    const sectores = elegir(s.rng, libres, Math.min(n, libres.length));
+    if (sectores.length) registrar(c, '🌙 Anochece y llegan criaturas al castillo', 'criatura');
+    for (const sector of sectores) robarCriatura(c, { ...centroDe(cat, sector), sector }, { sinDragon: true });
+  },
+
   criaturas: (c, t) => {
     const { s } = c;
     if (!t.ids) {
       s.subfase = 'criaturas';
       s.asiento = -1;
+      actuarAliados(c);
       t.ids = s.criaturas.slice().sort((a, b) => a.orden - b.orden).map(k => k.id);
       if (t.ids.length) registrar(c, '👹 Actúan las criaturas', 'fase');
     }
@@ -125,9 +153,12 @@ const TAREAS = {
     const j = jugadorPorId(s, t.j);
     const lista = candidatosMirar(c, filtroAmbito(c, t));
     if (!lista.length) { registrar(c, `${t.origen}: no quedan fichas ocultas que mirar`); return; }
+    // Casa Azul (ingenio): mira una ficha más
+    let n = t.n;
+    if (j && j.casa === 'azul') { n++; registrar(c, `💡 Ingenio de la Casa Azul: ${j.nombre} mira una ficha más`); }
     // Si faltan objetivos se usan los disponibles
-    if (lista.length <= t.n) { mirarPuntos(c, j, lista, t.origen); return; }
-    s.pendiente = { tipo: 'mirar', jugador: j.id, n: t.n, candidatos: lista, origen: t.origen };
+    if (lista.length <= n) { mirarPuntos(c, j, lista, t.origen); return; }
+    s.pendiente = { tipo: 'mirar', jugador: j.id, n, candidatos: lista, origen: t.origen };
   },
 
   tinta: (c, t) => {
@@ -164,22 +195,23 @@ export function iniciarRonda(c) {
   registrar(c, `☀️ Día ${s.dia} · ${nombreFase(cat, s.fase)}`, 'fase');
   emitir(c, { tipo: 'ronda', dia: s.dia, fase: s.fase });
   reintentarAplazadas(c);
-  const tareas = [];
+  const tareas = [{ t: 'reaparecer' }];
   if (s.fase === 0) tareas.push({ t: 'amanecer' });
   tareas.push({ t: 'hitos' });
   if (cat.config.eventos.includes(s.fase)) tareas.push({ t: 'evento' });
+  if (s.fase === 2) tareas.push({ t: 'llegadas' });
   tareas.push({ t: 'primerTurno' });
   s.cola.unshift(...tareas);
 }
 
 export function iniciarTurno(c, asiento) {
-  const { s } = c;
+  const { s, cat } = c;
   const j = s.jugadores[asiento];
   s.asiento = asiento;
   s.subfase = 'turno';
   if (j.magia < j.magiaMax) j.magia++;
   const dado = tirar(c, `Movimiento de ${j.nombre}`);
-  let pasos = dado + 3;
+  let pasos = dado + cat.config.pasosBase;
   if (tieneEquipo(s, j, 'MAG16')) pasos += 2;
   if (efectoActivo(s, 'EVE03')) pasos += 2;
   if (efectoActivo(s, 'EVE04')) pasos -= 1;

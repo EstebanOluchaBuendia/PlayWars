@@ -21,7 +21,7 @@
     "id": "MAG03",
     "nombre": "Incendio",
     "tipo": "hechizo",
-    "copias": 3,
+    "copias": 5,
     "coste": 3,
     "alcance": 4,
     "efecto": "3 daños"
@@ -75,7 +75,7 @@
     "id": "MAG09",
     "nombre": "Desmaius",
     "tipo": "hechizo",
-    "copias": 2,
+    "copias": 3,
     "coste": 3,
     "alcance": 3,
     "efecto": "2 daños y pierde su próxima activación, sin acumular"
@@ -93,7 +93,7 @@
     "id": "MAG11",
     "nombre": "Llave",
     "tipo": "consumible",
-    "copias": 7,
+    "copias": 4,
     "coste": 0,
     "alcance": 1,
     "efecto": "Abre una cerradura"
@@ -241,5 +241,23 @@
     "coste": 0,
     "alcance": 0,
     "efecto": "Aumenta en 1 la capacidad de vida y rellena ese punto"
+  },
+  {
+    "id": "MAG28",
+    "nombre": "Lumos",
+    "tipo": "hechizo",
+    "copias": 4,
+    "coste": 1,
+    "alcance": 0,
+    "efecto": "Luz: hasta el final de tu turno puedes explorar y rastrear a oscuras"
+  },
+  {
+    "id": "MAG29",
+    "nombre": "Reparo",
+    "tipo": "hechizo",
+    "copias": 2,
+    "coste": 1,
+    "alcance": 2,
+    "efecto": "Arregla una puerta derrumbada"
   }
 ]

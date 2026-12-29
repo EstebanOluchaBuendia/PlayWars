@@ -45,15 +45,15 @@ const ponerCriatura = (s, tipo, x, y, extra = {}) => {
 
 const avanzar = s => motor._interno.ejecutar(s, () => {}).estado;
 
-test('1 · Seis participantes sin nombre y misma casa: seis posiciones libres junto al Gran Comedor, sin bonificaciones', () => {
+test('1 · Seis participantes sin nombre y misma casa: seis posiciones libres junto al Gran Comedor y la habilidad de su casa', () => {
   const s = partida({ n: 6 });
   const posiciones = new Set(s.jugadores.map(j => j.x + ',' + j.y));
   assert.equal(posiciones.size, 6);
   for (const [i, j] of s.jugadores.entries()) {
     assert.equal(sectorDe(cat, j.x, j.y), cat.config.salidaSinCasas);
     assert.equal(j.nombre, `Estudiante ${i + 1}`);
-    assert.equal(j.casa, 'roja');
-    assert.equal(j.habilidadCasa, null);
+    assert.equal(j.casa, 'verde');
+    assert.equal(j.habilidadCasa, 'verde');
     assert.equal(j.vidaMax, 5);
     assert.equal(j.magiaMax, 4);
     assert.equal(j.hechizos.length, 1);
@@ -62,7 +62,7 @@ test('1 · Seis participantes sin nombre y misma casa: seis posiciones libres ju
   }
 });
 
-test('2 · Dado 4, caminar 3, abrir con magia, explorar y caminar 4: cero pasos, cero interacciones, dos de magia gastados', () => {
+test('2 · Dado 3, caminar 3, abrir con magia, explorar y caminar 4: cero pasos, cero interacciones, dos de magia gastados', () => {
   // Un cofre cerrado: se llega a su lado en 3 pasos y después se caminan 4 más
   const lado = junto(P36);
   const inicio = aDistancia(lado, 3);
@@ -72,7 +72,7 @@ test('2 · Dado 4, caminar 3, abrir con magia, explorar y caminar 4: cero pasos,
     j.x = inicio.x; j.y = inicio.y;
     dar(s, j, 'MAG02', 'hechizos');
     s.puntos[P36].ficha = Object.keys(s.fichas).find(f => s.fichas[f] === 0);
-    s.prueba.dados = [4];
+    s.prueba.dados = [3];
   });
   // El primer turno ya empezó al crear la partida: se pasa al siguiente con el dado forzado
   s = hacer(s, { tipo: 'finTurno' });
@@ -85,7 +85,8 @@ test('2 · Dado 4, caminar 3, abrir con magia, explorar y caminar 4: cero pasos,
   s = hacer(s, { tipo: 'mover', ...final });
   assert.equal(s.turno.movimiento, 0);
   assert.equal(s.turno.interaccion, false);
-  assert.equal(s.jugadores[0].magia, 2);
+  // Dos de magia gastados y uno recuperado por el polvo mágico de la ficha vacía
+  assert.equal(s.jugadores[0].magia, 3);
 });
 
 test('3 · Explorar en diagonal: rechazo sin consumo', () => {
@@ -128,17 +129,22 @@ test('5 · Entregar una poción a un aliado adyacente con cuatro objetos: decide
   assert.deepEqual(motor.validar(s), []);
 });
 
-test('6 · Segundo Alohomora: se pierde sin mejora, canje ni robo extra', () => {
+test('6 · Segundo Alohomora: la copia se aparta y se roba otra carta en su lugar', () => {
   let s = aislada();
   s = hacer(s, { tipo: 'prueba', op: 'carta', jugador: 'J1', tipoCarta: 'MAG02' });
-  const antes = structuredClone(s);
+  // La carta de repuesto será una poción curativa
+  let pocion;
+  s = con(s, s => {
+    pocion = s.mazoMagia.find(k => s.cartas[k] === 'MAG12');
+    s.mazoMagia = [pocion, ...s.mazoMagia.filter(k => k !== pocion)];
+  });
   s = hacer(s, { tipo: 'prueba', op: 'carta', jugador: 'J1', tipoCarta: 'MAG02' });
   const j = s.jugadores[0];
   assert.equal(j.hechizos.filter(k => s.cartas[k] === 'MAG02').length, 1);
   assert.equal(s.perdidas.length, 1);
   assert.equal(s.cartas[s.perdidas[0]], 'MAG02');
-  assert.equal(s.estadisticas.robosIntentados, antes.estadisticas.robosIntentados);
-  assert.deepEqual([j.objetos, j.ayudas, j.mejoras, j.magia, j.vida], [antes.jugadores[0].objetos, antes.jugadores[0].ayudas, antes.jugadores[0].mejoras, antes.jugadores[0].magia, antes.jugadores[0].vida]);
+  assert.ok(j.objetos.includes(pocion), 'roba otra carta en lugar de la copia');
+  assert.deepEqual(motor.validar(s), []);
 });
 
 test('7 · Cuatro magias en cuatro impactos básicos: cuatro daños sin dado contra un blanco sin defensa', () => {
@@ -192,7 +198,7 @@ test('9 · Alumno fuera de turno con Protego: puede responder antes de recibir d
   assert.ok(s.jugadores[1].magia < 4);
 });
 
-test('10 · Caída durante la tarde: se saltan noche y medianoche y vuelve al amanecer', () => {
+test('10 · Caída durante la tarde: vuelve en la ronda siguiente, en la enfermería y con media vida', () => {
   let s = hacer(aislada(), { tipo: 'finTurno' }); // mañana → tarde
   assert.equal(s.fase, 1);
   s = con(s, s => {
@@ -203,13 +209,13 @@ test('10 · Caída durante la tarde: se saltan noche y medianoche y vuelve al am
   });
   s = hacer(s, { tipo: 'finTurno' });
   const j = s.jugadores[0];
-  assert.equal(s.dia, 2);
-  assert.equal(s.fase, 0);
+  assert.ok(s.registro.some(r => r.texto.includes('cae y sale del tablero')));
+  assert.equal(s.dia, 1);
+  assert.equal(s.fase, 2);
   assert.equal(j.activo, true);
-  assert.equal(j.vida, j.vidaMax);
+  assert.equal(j.vida, Math.ceil(j.vidaMax / 2));
   assert.equal(sectorDe(cat, j.x, j.y), cat.config.enfermeria);
-  const turnosNocturnos = s.registro.filter(r => r.dia === 1 && r.fase >= 2 && r.texto.startsWith('▶️'));
-  assert.equal(turnosNocturnos.length, 0);
+  assert.equal(s.turno.jugador, j.id, 'juega su turno de noche');
 });
 
 test('11 · Todos caen: las criaturas siguen actuando y el reloj no se bloquea', () => {
@@ -221,8 +227,8 @@ test('11 · Todos caen: las criaturas siguen actuando y el reloj no se bloquea',
     s.cola = [{ t: 'criaturas' }, { t: 'finRonda' }];
   });
   s = avanzar(s);
-  assert.equal(s.dia, 2);
-  assert.equal(s.fase, 0);
+  assert.equal(s.dia, 1);
+  assert.equal(s.fase, 1);
   assert.equal(s.criaturas[0].pierde, false, 'la criatura se activó');
   assert.equal(s.registro.filter(r => r.texto.includes('Actúan las criaturas')).length >= 1, true);
   assert.ok(s.jugadores.every(j => j.activo));
@@ -239,7 +245,7 @@ test('12 · 64 búsquedas sin recompensas, eventos ni reciclado: 64 intentos de 
     resolverExploracion(c, j, p.id, 'prueba');
   }
   assert.equal(c.s.estadisticas.robosIntentados - intentos, 64);
-  assert.equal(c.s.estadisticas.robosOmitidos, 0);
+  // Los repuestos de hechizos repetidos pueden agotar el mazo: no se cuentan como robos ordinarios
   assert.equal(c.s.estadisticas.repuestas, 0);
   assert.ok(cat.mapa.puntos.every(p => c.s.puntos[p.id].ficha === null));
 });
@@ -296,6 +302,18 @@ test('16 · Dragón vivo tras la última activación del día 5: derrota', () =>
   s = hacer(s, { tipo: 'finTurno' });
   assert.equal(s.resultado.victoria, false);
   assert.match(s.resultado.motivo, /dragón/);
+});
+
+test('16b · Dementores y castillo maldito sin resolver al acabar el día 7: derrota; el día 6, no', () => {
+  for (const [aventura, motivo] of [['AVE02', /dementores/], ['AVE04', /espejo/]]) {
+    let s = con(partida({ aventura }), s => { s.dia = 6; s.fase = 3; });
+    s = hacer(s, { tipo: 'finTurno' });
+    assert.equal(s.resultado, null, aventura + ' sigue el día 7');
+    s = con(partida({ aventura }), s => { s.dia = 7; s.fase = 3; });
+    s = hacer(s, { tipo: 'finTurno' });
+    assert.equal(s.resultado.victoria, false);
+    assert.match(s.resultado.motivo, motivo);
+  }
 });
 
 test('17 · Dementores antes de su despliegue: no hay victoria anticipada', () => {

@@ -6,6 +6,7 @@ import { elegir } from '../azar.js';
 import { sectorDe, esCastillo, esExterior, describirPaso } from '../mapa.js';
 import { curar, recuperarMagia, viajar, aparecerReserva } from '../combate.js';
 import { reponer, mostrarAlAzar, AMBITOS } from '../exploracion.js';
+import { crearAliado } from '../aliados.js';
 
 const activos = s => s.jugadores.filter(j => j.activo);
 
@@ -24,6 +25,16 @@ const cadaEstudiante = (filtro, aplicar, texto) => c => {
   if (!lista.length) { registrar(c, 'Nadie se ve afectado'); return; }
   for (const j of lista) aplicar(j);
   registrar(c, `${texto}: ${lista.map(j => j.nombre).join(', ')}`);
+};
+
+// Criatura amiga: acompaña hasta el amanecer al estudiante activo con menos corazones (desempate por asiento)
+const amigo = (tipo, nombre) => c => {
+  const lista = activos(c.s);
+  if (!lista.length) { registrar(c, `${nombre}: no hay nadie en el tablero a quien acompañar`); return; }
+  const j = lista.slice().sort((a, b) => a.vida - b.vida)[0];
+  const a = crearAliado(c, tipo, j);
+  if (a) registrar(c, `${tipo === 'hipogrifo' ? '🦅' : '🦄'} ${nombre} acompaña a ${j.nombre} hasta el amanecer`, 'evento');
+  else registrar(c, `${nombre}: no encuentra sitio en el tablero`);
 };
 
 const enCastillo = (c, j) => esCastillo(sectorDe(c.cat, j.x, j.y));
@@ -86,7 +97,9 @@ export const EVENTOS = {
   EVE27: duradero('Eco mágico: el primer hechizo de cada estudiante cuesta uno menos', () => ({ usados: [] })),
   EVE28: cadaEstudiante(() => true, j => { j.magia = Math.max(0, j.magia - 1); }, '🌑 Gastan un punto de magia'),
   EVE29: duradero('Huida rápida: quien derrote primero una criatura gana tres pasos', () => ({ usado: false })),
-  EVE30: c => mostrarAlAzar(c, 1, AMBITOS.castillo, 'Nueva pista')
+  EVE30: c => mostrarAlAzar(c, 1, AMBITOS.castillo, 'Nueva pista'),
+  EVE31: amigo('hipogrifo', 'Un hipogrifo'),
+  EVE32: amigo('unicornio', 'Un unicornio')
 };
 
 // Ejecuta un acontecimiento por su identificador (c.evento queda disponible para los duraderos).

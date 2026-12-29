@@ -4,6 +4,7 @@ import { barajar } from './azar.js';
 import { registrar, emitir, tirar, fallo, efectoActivo, limitar } from './nucleo.js';
 import { robarMagia, tieneEquipo } from './cartas.js';
 import { sueloLibreCercano, sectorDe, centroDe } from './mapa.js';
+import { alCaer, alViajar } from './aliados.js';
 
 export const defCriatura = (c, k) => c.cat.criaturas[k.tipo];
 
@@ -47,9 +48,14 @@ export function aparecerReserva(c, tipo, sector, marca = null) {
   return ponerCriatura(c, tipo, pos, { marca });
 }
 
-// Robo del mazo de criaturas (preparación, mazmorras, rastreo). El dragón puede salir aquí.
-export function robarCriatura(c, origen) {
+// Robo del mazo de criaturas (preparación, mazmorras, rastreo). El dragón puede salir aquí,
+// salvo en las llegadas del anochecer (sinDragon): esas lo saltan y lo dejan en su sitio.
+export function robarCriatura(c, origen, { sinDragon = false } = {}) {
   const { s } = c;
+  if (sinDragon && s.mazoCriaturas.length && s.mazoCriaturas.every(k => s.tiposCriatura[k] === 'CRI10') && !s.descarteCriaturas.length) {
+    registrar(c, 'No quedan criaturas comunes en el mazo: no aparece ninguna', 'aviso');
+    return null;
+  }
   if (!s.mazoCriaturas.length) {
     if (!s.descarteCriaturas.length) {
       registrar(c, 'No quedan criaturas en mazo ni descarte: no aparece ninguna', 'aviso');
@@ -59,7 +65,14 @@ export function robarCriatura(c, origen) {
     s.descarteCriaturas = [];
     registrar(c, '🔀 Se baraja el descarte de criaturas');
   }
-  const carta = s.mazoCriaturas.shift();
+  let i = sinDragon ? s.mazoCriaturas.findIndex(k => s.tiposCriatura[k] !== 'CRI10') : 0;
+  if (i < 0) {
+    s.mazoCriaturas.push(...barajar(s.rng, s.descarteCriaturas));
+    s.descarteCriaturas = [];
+    i = s.mazoCriaturas.findIndex(k => s.tiposCriatura[k] !== 'CRI10');
+    if (i < 0) return null;
+  }
+  const carta = s.mazoCriaturas.splice(i, 1)[0];
   s.estadisticas.robosCriatura++;
   const tipo = s.tiposCriatura[carta];
   emitir(c, { tipo: 'roboCriatura', carta, tipoCriatura: tipo });
@@ -91,6 +104,12 @@ export function impactar(c, j, k, dano) {
   const { s } = c;
   const def = defCriatura(c, k);
   let d = dano;
+  // Casa Roja (valor): el primer ataque de cada día hace 1 de daño más
+  if (j.casa === 'roja' && j.usos && j.usos.valor !== s.dia) {
+    j.usos.valor = s.dia;
+    d += 1;
+    registrar(c, `🔥 Valor de la Casa Roja: ${j.nombre} suma 1 daño`);
+  }
   if (s.turno && s.turno.jugador === j.id && !s.turno.varita && tieneEquipo(s, j, 'MAG17')) {
     d += 1;
     s.turno.varita = true;
@@ -166,13 +185,14 @@ export function perderVida(c, j, n, motivo) {
   if (j.vida <= 0) caer(c, j);
 }
 
-// A cero de vida: fuera del tablero hasta el siguiente amanecer, conservando sus cartas.
+// A cero de vida: fuera del tablero hasta la ronda siguiente, conservando sus cartas.
 export function caer(c, j) {
   const { s } = c;
-  registrar(c, `☠️ ${j.nombre} cae y sale del tablero hasta el próximo amanecer`, 'aviso');
+  registrar(c, `☠️ ${j.nombre} cae y sale del tablero hasta la próxima ronda`, 'aviso');
   emitir(c, { tipo: 'cae', jugador: j.id, x: j.x, y: j.y });
   j.vida = 0;
   j.activo = false;
+  alCaer(c, j);
   j.x = null;
   j.y = null;
   if (s.turno && s.turno.jugador === j.id) {
@@ -215,4 +235,5 @@ export function viajar(c, j, sector, { preparacion = false } = {}) {
   const nuevo = sectorDe(cat, pos.x, pos.y);
   if (!preparacion && nuevo !== antes) anotarEntrada(c, j, nuevo);
   else if (!j.visitados.includes(nuevo)) j.visitados.push(nuevo);
+  alViajar(c, j);
 }

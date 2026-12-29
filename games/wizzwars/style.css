@@ -83,6 +83,9 @@ input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px s
 .casa.elegida { border-color: #fff; box-shadow: 0 0 0 2px var(--oro), 0 0 10px var(--c); }
 .modo-prueba { background: var(--panel); border: 1px dashed var(--borde); border-radius: var(--radio); padding: 8px 12px; margin-bottom: 16px; }
 .modo-prueba summary { cursor: pointer; color: var(--tenue); padding: 4px 0; }
+.modos { background: var(--panel); border: 1px solid var(--borde); border-radius: var(--radio); padding: 4px 12px 8px; margin: 0 0 16px; }
+.modos legend { color: var(--oro-claro); padding: 0 6px; }
+.modos .nota { margin: 6px 0 0; min-height: 2.6em; }
 .campo { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; }
 .campo input[type=text], .campo input[type=number], .campo select { width: 55%; }
 .campo input[type=checkbox] { width: 22px; height: 22px; min-height: 0; }
@@ -119,6 +122,18 @@ input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px s
   background: #3b2d14; color: var(--oro-claro); border: 1px solid #7a5a22;
 }
 .reloj.noche { background: #16163a; color: #b8c4ff; border-color: #3a3f8a; }
+.reloj { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.reloj-texto { line-height: 1; }
+.calendario { display: flex; gap: 3px; }
+.cal-dia { display: flex; gap: 1px; padding: 1px; border-radius: 2px; border: 1px solid transparent; }
+.cal-dia.hoy { border-color: currentColor; }
+.cal-dia.limite { box-shadow: 0 0 0 1px #e0564a; }
+.cal-fase { width: 5px; height: 5px; background: #f2c45a55; }
+.cal-fase.nocturna { background: #8a94ff55; }
+.cal-fase.pasada { background: #0006; }
+.cal-fase.ahora { background: #fff; box-shadow: 0 0 4px #fff; }
+.cal-fase.hito { outline: 1px solid #ff6a3d; background: #ff6a3d; }
+.cal-fase.hito.pasada { background: #ff6a3d66; }
 
 .zona-tablero { grid-area: tab; position: relative; overflow: hidden; background: #07050f; min-height: 0; }
 #lienzo { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
@@ -310,6 +325,12 @@ button.carta:active { transform: translateY(0) scale(.97); }
 .pasos { font: bold 1em var(--mono); color: var(--azul); }
 .interaccion { color: var(--verde); }
 .interaccion.usada { color: var(--tenue); text-decoration: line-through; }
+.luz { color: #ffe98a; text-shadow: 0 0 6px #ffe98a88; }
+.botones-casa { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 100%; }
+.boton.activo { border-color: var(--oro); box-shadow: 0 0 0 1px var(--oro), 0 0 8px #f2c45a88; color: var(--oro-claro); }
+.copa { margin: 4px 0 8px; padding-left: 1.6em; }
+.copa li { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
+.copa li::marker { color: var(--oro); }
 .botones-turno { display: flex; gap: 6px; flex: 1 1 100%; }
 .botones-turno .principal { flex: 1; }
 

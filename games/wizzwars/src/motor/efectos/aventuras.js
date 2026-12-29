@@ -1,7 +1,9 @@
-// Las cuatro aventuras (AVE01…AVE04): preparación, hitos, escucha de hechos, plazos e información.
+// Las cinco aventuras (AVE01…AVE05): preparación, hitos, escucha de hechos, plazos e información.
+// Los días y plazos dependen de la duración elegida; la dificultad (fácil o normal) cambia la preparación.
 // La misión escucha los hechos generales y solo aplica reglas propias a sus marcadores.
 
-import { registrar, terminar, azarEntero } from '../nucleo.js';
+import { registrar, terminar, azarEntero, reglas, jugadorPorId } from '../nucleo.js';
+import { crearAliado } from '../aliados.js';
 import { barajar, elegir } from '../azar.js';
 import { sectorDe, esCastillo, centroDe, sueloLibreCercano, alcanzables, describirPaso } from '../mapa.js';
 import { aparecerReserva, anotarEntrada } from '../combate.js';
@@ -13,11 +15,23 @@ const quedan = (s, marca) =>
 const dragon = {
   preparar(c, opciones) {
     const { s, cat } = c;
+    // Fácil: el dragón no está en el mazo; llega solo la tarde del penúltimo día
+    if (reglas(c).dragonFijo) {
+      s.mision = { id: 'AVE01', fijo: true, posicion: 0, aparecido: false, derrotado: false };
+      return;
+    }
     const max = Math.min(cat.config.posicionesDragon, s.mazoCriaturas.length + 1);
     const posicion = opciones.posicionDragon ? Math.min(opciones.posicionDragon, max) : 1 + azarEntero(c, max);
     s.tiposCriatura.KD = 'CRI10';
     s.mazoCriaturas.splice(posicion - 1, 0, 'KD');
     s.mision = { id: 'AVE01', posicion, aparecido: false, derrotado: false };
+  },
+  hito(c) {
+    const { s, cat } = c;
+    const m = s.mision;
+    if (!m.fijo || m.aparecido || s.dia !== reglas(c).diaLimiteDragon - 1 || s.fase !== cat.config.faseDragonFijo) return;
+    registrar(c, '🐉 Cae la tarde y el dragón aterriza en los terrenos', 'mision');
+    aparecerReserva(c, 'CRI10', cat.config.terrenos);
   },
   escuchar(c, h) {
     const m = c.s.mision;
@@ -32,15 +46,19 @@ const dragon = {
   },
   plazo(c) {
     const { s, cat } = c;
-    if (s.dia >= cat.config.diaLimiteDragon && s.fase === 3 && !s.mision.derrotado) {
-      terminar(c, false, `El dragón sigue vivo al terminar el día ${cat.config.diaLimiteDragon}.`);
+    const limite = reglas(c).diaLimiteDragon;
+    if (s.dia >= limite && s.fase === 3 && !s.mision.derrotado) {
+      terminar(c, false, `El dragón sigue vivo al terminar el día ${limite}.`);
     }
   },
   info(s, cat) {
     const m = s.mision;
+    const r = reglas({ s, cat });
     return [
-      m.aparecido ? '🐉 El dragón está en el tablero' : '🐾 El dragón aún no ha aparecido: rastread y visitad las mazmorras',
-      `⏳ Plazo: hasta la medianoche del día ${cat.config.diaLimiteDragon}`
+      m.aparecido ? '🐉 El dragón está en el tablero'
+        : m.fijo ? `🐉 El dragón llegará a los terrenos la tarde del día ${r.diaLimiteDragon - 1}: preparaos`
+          : '🐾 El dragón aún no ha aparecido: rastread muebles vacíos y usad las mazmorras para encontrarlo',
+      `⏳ Plazo: hasta la medianoche del día ${r.diaLimiteDragon}`
     ];
   }
 };
@@ -55,12 +73,12 @@ const dementores = {
       s.mazoMagia.push(id);
     }
     barajar(s.rng, s.mazoMagia);
-    s.mision = { id: 'AVE02', oleada: s.jugadores.length + 1, desplegada: false };
+    s.mision = { id: 'AVE02', oleada: s.jugadores.length + reglas(c).dementoresExtra, desplegada: false };
   },
   hito(c) {
     const { s, cat } = c;
     const m = s.mision;
-    if (m.desplegada || s.dia !== cat.config.diaDementores || s.fase !== 2) return;
+    if (m.desplegada || s.dia !== reglas(c).diaDementores || s.fase !== 2) return;
     registrar(c, `🌫️ Cae la noche y llega el frío: ${m.oleada} dementores surgen del lago`, 'mision');
     for (let i = 0; i < m.oleada; i++) aparecerReserva(c, 'CRI11', cat.config.lago, 'oleada');
     m.desplegada = true;
@@ -69,14 +87,23 @@ const dementores = {
   escuchar(c, h) {
     if ((h.tipo === 'derrotar' || h.tipo === 'expulsar') && h.marca === 'oleada') this.comprobar(c);
   },
+  plazo(c) {
+    const { s, cat } = c;
+    const limite = reglas(c).diaLimiteDementores;
+    if (s.dia >= limite && s.fase === 3) {
+      terminar(c, false, `Los dementores siguen en el castillo al terminar el día ${limite}.`);
+    }
+  },
   comprobar(c) {
     const m = c.s.mision;
     if (m.desplegada && quedan(c.s, 'oleada') === 0) terminar(c, true, 'Toda la oleada de dementores ha sido eliminada o expulsada.');
   },
   info(s, cat) {
     const m = s.mision;
-    if (!m.desplegada) return [`🌫️ La oleada (${m.oleada} dementores) llegará la noche del día ${cat.config.diaDementores}`, '✨ Buscad Expecto Patronum, aunque no es imprescindible'];
-    return [`🌫️ Quedan ${quedan(s, 'oleada')} de ${m.oleada} dementores`];
+    const r = reglas({ s, cat });
+    const plazo = `⏳ Plazo: hasta la medianoche del día ${r.diaLimiteDementores}`;
+    if (!m.desplegada) return [`🌫️ La oleada (${m.oleada} dementores) llegará la noche del día ${r.diaDementores}`, '✨ Buscad Expecto Patronum, aunque no es imprescindible', plazo];
+    return [`🌫️ Quedan ${quedan(s, 'oleada')} de ${m.oleada} dementores`, plazo];
   }
 };
 
@@ -84,12 +111,12 @@ const dementores = {
 const aranas = {
   preparar(c) {
     const { s } = c;
-    s.mision = { id: 'AVE03', oleada: 2 * s.jugadores.length + 2, desplegada: false };
+    s.mision = { id: 'AVE03', oleada: 2 * s.jugadores.length + reglas(c).aranasExtra, desplegada: false };
   },
   hito(c) {
     const { s, cat } = c;
     const m = s.mision;
-    if (m.desplegada || s.dia !== cat.config.diaInvasion || s.fase !== 0) return;
+    if (m.desplegada || s.dia !== reglas(c).diaInvasion || s.fase !== 0) return;
     registrar(c, '🕷️ ¡Las arañas salen del bosque! Todo el mundo a los terrenos', 'mision');
     // Reunir fuera: quien ya esté en un sector exterior junto al castillo (las filas 9–15 del diseño)
     // se queda; el resto va a los terrenos. Es movimiento de preparación: no puntúa.
@@ -117,7 +144,7 @@ const aranas = {
   },
   info(s, cat) {
     const m = s.mision;
-    if (!m.desplegada) return [`🕷️ ${m.oleada} arañas saldrán del bosque la mañana del día ${cat.config.diaInvasion}`, '🏰 Si una sola entra en el castillo, perdéis'];
+    if (!m.desplegada) return [`🕷️ ${m.oleada} arañas saldrán del bosque la mañana del día ${reglas({ s, cat }).diaInvasion}`, '🏰 Si una sola entra en el castillo, perdéis'];
     return [`🕷️ Quedan ${quedan(s, 'invasion')} de ${m.oleada} arañas de la invasión`, '🏰 Que ninguna cruce el umbral del castillo'];
   }
 };
@@ -130,7 +157,14 @@ const castillo = {
     const { s, cat } = c;
     const grupos = GRUPOS.map(sectores => {
       const candidatos = cat.mapa.puntos.filter(p => sectores.includes(p.sala) && p.tipo !== 'cofre cerrado').map(p => p.id);
-      return { sectores, candidatos, fragmento: candidatos[azarEntero(c, candidatos.length)], encontrado: false, senalado: false };
+      const fragmento = candidatos[azarEntero(c, candidatos.length)];
+      // Fácil: se descarta de entrada la mitad de los lugares sin fragmento
+      if (reglas(c).castilloPistas) {
+        const otros = candidatos.filter(p => p !== fragmento);
+        const quitar = new Set(elegir(s.rng, otros, Math.floor(otros.length / 2)));
+        return { sectores, candidatos: candidatos.filter(p => !quitar.has(p)), fragmento, encontrado: false, senalado: false };
+      }
+      return { sectores, candidatos, fragmento, encontrado: false, senalado: false };
     });
     s.mision = { id: 'AVE04', grupos, fragmentos: 0, restaurado: false };
   },
@@ -205,20 +239,104 @@ const castillo = {
     }
     registrar(c, 'La maldición no encuentra ningún paso que borrar esta noche', 'mision');
   },
+  plazo(c) {
+    const { s, cat } = c;
+    const limite = reglas(c).diaLimiteCastillo;
+    if (s.dia >= limite && s.fase === 3) {
+      terminar(c, false, `La maldición se queda en el castillo: el espejo sigue roto al terminar el día ${limite}.`);
+    }
+  },
   restaurar(c, j) {
     c.s.mision.restaurado = true;
     terminar(c, true, `${j.nombre} une los tres fragmentos y restaura el espejo de la torre.`);
   },
-  info(s) {
+  info(s, cat) {
     const m = s.mision;
     return [
       `🌙 Fragmentos: ${m.fragmentos}/3`,
+      `⏳ Plazo: hasta la medianoche del día ${reglas({ s, cat }).diaLimiteCastillo}`,
       ...m.grupos.map((g, i) => `${['Norte (1–4)', 'Jardines (5–8)', 'Castillo (9–14)'][i]}: ${g.encontrado ? 'encontrado' : g.senalado ? 'localizado' : g.candidatos.length + ' lugares posibles'}`),
       m.fragmentos === 3 ? '🔭 ¡Id a la Torre de Astronomía a restaurar el espejo!' : '🔭 Con los tres, restaurad el espejo en la torre'
     ];
   }
 };
 
-export const AVENTURAS = { AVE01: dragon, AVE02: dementores, AVE03: aranas, AVE04: castillo };
+// ---------- AVE05 · El compañero perdido ----------
+// Nico está escondido en un mueble del Bosque o del Claro. Al explorar el bueno aparece junto a quien lo
+// encuentra y lo sigue de la mano; con él salen lobos. Cada exploración fallida descarta otro escondite.
+// Se gana cuando Nico pisa el castillo.
+const rescate = {
+  preparar(c) {
+    const { s, cat } = c;
+    const sectores = cat.config.rescate.sectores;
+    const candidatos = cat.mapa.puntos.filter(p => sectores.includes(p.sala) && p.tipo !== 'cofre cerrado').map(p => p.id);
+    s.mision = { id: 'AVE05', candidatos, escondite: candidatos[azarEntero(c, candidatos.length)], encontrado: false, senalado: false, nico: null };
+  },
+  candidato(c, punto) {
+    const m = c.s.mision;
+    return !m.encontrado && m.candidatos.includes(punto);
+  },
+  limite(c) {
+    const r = reglas(c);
+    return r.diaLimiteRescate + r.rescateDiasExtra;
+  },
+  encontrar(c, j) {
+    const { s, cat } = c;
+    const m = s.mision;
+    const p = cat.mapa.puntoPorId[m.escondite];
+    const a = crearAliado(c, 'perdido', j, p);
+    m.encontrado = true;
+    m.candidatos = [];
+    m.nico = a ? a.id : null;
+    registrar(c, `🧒 ¡${j.nombre} encuentra a Nico! Llevadlo de la mano hasta el castillo`, 'mision');
+    const lobos = Math.ceil(s.jugadores.length / 2) * cat.config.rescate.lobos;
+    for (let i = 0; i < lobos; i++) aparecerReserva(c, 'CRI05', cat.config.rescate.sectores[i % cat.config.rescate.sectores.length]);
+  },
+  escuchar(c, h) {
+    const { s, cat } = c;
+    const m = s.mision;
+    if (h.tipo === 'explorar' && !m.encontrado && m.candidatos.includes(h.punto)) {
+      if (h.punto === m.escondite) { this.encontrar(c, jugadorPorId(s, h.jugador)); return; }
+      m.candidatos = m.candidatos.filter(p => p !== h.punto);
+      const otros = m.candidatos.filter(p => p !== m.escondite);
+      if (otros.length) {
+        const quitar = otros[azarEntero(c, otros.length)];
+        m.candidatos = m.candidatos.filter(p => p !== quitar);
+      }
+      this.senalar(c);
+    }
+    if ((h.tipo === 'mirar' || h.tipo === 'mostrar') && !m.encontrado && m.candidatos.includes(h.punto)) {
+      if (h.punto === m.escondite) m.candidatos = [m.escondite];
+      else m.candidatos = m.candidatos.filter(p => p !== h.punto);
+      this.senalar(c);
+    }
+    if (h.tipo === 'mueveAliado' && h.tipoAliado === 'perdido' && esCastillo(sectorDe(cat, h.x, h.y))) {
+      terminar(c, true, 'Nico ya está a salvo en el castillo.');
+    }
+  },
+  senalar(c) {
+    const m = c.s.mision;
+    if (m.candidatos.length === 1 && !m.senalado) {
+      m.senalado = true;
+      registrar(c, '🧒 Ya sabéis dónde está escondido Nico: explorad ese mueble', 'mision');
+    }
+  },
+  plazo(c) {
+    const limite = this.limite(c);
+    if (c.s.dia >= limite && c.s.fase === 3) terminar(c, false, `Nico sigue fuera del castillo al terminar el día ${limite}.`);
+  },
+  info(s, cat) {
+    const m = s.mision;
+    const plazo = `⏳ Plazo: hasta la medianoche del día ${this.limite({ s, cat })}`;
+    if (!m.encontrado) {
+      return [m.senalado ? '🧒 Ya sabéis en qué mueble está Nico: exploradlo' : `🧒 Nico está escondido en un mueble del Bosque o del Claro (${m.candidatos.length} lugares posibles)`, plazo];
+    }
+    const nico = (s.aliados || []).find(a => a.tipo === 'perdido');
+    const guia = nico && nico.guia && s.jugadores.find(j => j.id === nico.guia);
+    return [guia ? `🤝 ${guia.nombre} lleva a Nico de la mano` : '🧒 Nico está solo: poneos a su lado y llevadlo de la mano', '🏰 Llevadlo hasta el castillo', plazo];
+  }
+};
+
+export const AVENTURAS = { AVE01: dragon, AVE02: dementores, AVE03: aranas, AVE04: castillo, AVE05: rescate };
 
 export { anotarEntrada };

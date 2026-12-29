@@ -8,6 +8,7 @@
   "objetos": 4,
   "ayudas": 2,
   "interacciones": 1,
+  "pasosBase": 4,
   "fases": [
     "mañana",
     "tarde",
@@ -91,22 +92,30 @@
     {
       "id": "roja",
       "nombre": "Casa Roja",
-      "color": "#e0464e"
+      "color": "#e0464e",
+      "nombreHabilidad": "Valor",
+      "habilidad": "El primer ataque de cada día hace 1 de daño más"
     },
     {
       "id": "azul",
       "nombre": "Casa Azul",
-      "color": "#4f8fe8"
+      "color": "#4f8fe8",
+      "nombreHabilidad": "Ingenio",
+      "habilidad": "Al mirar fichas, mira una más"
     },
     {
       "id": "verde",
       "nombre": "Casa Verde",
-      "color": "#3fbf7a"
+      "color": "#3fbf7a",
+      "nombreHabilidad": "Astucia",
+      "habilidad": "Una vez al día, 2 pasos más"
     },
     {
       "id": "amarilla",
       "nombre": "Casa Amarilla",
-      "color": "#e8c23f"
+      "color": "#e8c23f",
+      "nombreHabilidad": "Lealtad",
+      "habilidad": "Puede dar objetos a un compañero a 2 casillas o menos que vea"
     }
   ],
   "salidaSinCasas": 10,
@@ -125,7 +134,101 @@
     3
   ],
   "posicionesDragon": 8,
-  "diaInvasion": 3,
-  "diaDementores": 5,
-  "diaLimiteDragon": 5
+  "duraciones": {
+    "normal": {
+      "nombre": "Normal (5 días)",
+      "dias": 5,
+      "diaLimiteDragon": 5,
+      "diaDementores": 5,
+      "diaLimiteDementores": 7,
+      "diaInvasion": 3,
+      "diaLimiteCastillo": 7,
+      "diaLimiteRescate": 5
+    },
+    "corta": {
+      "nombre": "Corta (3 días)",
+      "dias": 3,
+      "diaLimiteDragon": 3,
+      "diaDementores": 3,
+      "diaLimiteDementores": 4,
+      "diaInvasion": 2,
+      "diaLimiteCastillo": 4,
+      "diaLimiteRescate": 3
+    }
+  },
+  "dificultades": {
+    "normal": {
+      "nombre": "Normal",
+      "dragonFijo": false,
+      "dementoresExtra": 1,
+      "aranasExtra": 2,
+      "castilloPistas": false,
+      "rescateDiasExtra": 0,
+      "primerDiaLlegadas": 1
+    },
+    "facil": {
+      "nombre": "Fácil",
+      "dragonFijo": true,
+      "dementoresExtra": 0,
+      "aranasExtra": 0,
+      "castilloPistas": true,
+      "rescateDiasExtra": 1,
+      "primerDiaLlegadas": 2
+    }
+  },
+  "faseDragonFijo": 1,
+  "mapas": [
+    {
+      "id": "castillo",
+      "nombre": "El castillo",
+      "archivo": "mapa",
+      "descripcion": "El mapa completo, con paredes, cabaña, lago y salas de formas distintas"
+    },
+    {
+      "id": "clasico",
+      "nombre": "Tablero clásico",
+      "archivo": "mapa-clasico",
+      "descripcion": "16 salas iguales de 8 × 8: ideal para aprender"
+    }
+  ],
+  "oscuridad": {
+    "fases": [
+      2,
+      3
+    ],
+    "sectoresNoche": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "siempre": [
+      13
+    ]
+  },
+  "deambular": 2,
+  "copa": {
+    "explorar": 1,
+    "secundaria": 2
+  },
+  "aliados": {
+    "hipogrifo": {
+      "dano": 2,
+      "alcance": 3
+    },
+    "unicornio": {
+      "cura": 1
+    }
+  },
+  "rescate": {
+    "sectores": [
+      1,
+      2
+    ],
+    "lobos": 1
+  }
 }

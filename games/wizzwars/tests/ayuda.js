@@ -10,7 +10,8 @@ export const datos = Object.fromEntries(ARCHIVOS.map(n => [n, JSON.parse(readFil
 export const cat = crearCatalogo(datos);
 export const motor = crearMotor(cat);
 
-export const jugadores = n => Array.from({ length: n }, () => ({ nombre: '', casa: 'roja' }));
+// Casa Verde: su habilidad (2 pasos más) solo se activa a mano, así que no altera las pruebas
+export const jugadores = n => Array.from({ length: n }, () => ({ nombre: '', casa: 'verde' }));
 
 export function partida(opciones = {}) {
   const { estado } = motor.nuevaPartida({ jugadores: jugadores(opciones.n || 1), semilla: 'prueba', prueba: true, ...opciones });

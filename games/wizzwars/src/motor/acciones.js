@@ -7,7 +7,8 @@ import {
 } from './mapa.js';
 import { defCarta, quitarCarta, conoceHechizo, recibirCarta } from './cartas.js';
 import { curar, recuperarMagia, robarCriatura, anotarEntrada, danarEstudiante, ponerCriatura } from './combate.js';
-import { validarExploracion, resolverExploracion, defPunto, mirarPuntos } from './exploracion.js';
+import { validarExploracion, resolverExploracion, defPunto, mirarPuntos, comprobarLuz } from './exploracion.js';
+import { seguir } from './aliados.js';
 import { CARTAS, prepararEnvio } from './efectos/magia.js';
 import { LUGARES } from './efectos/lugares.js';
 import { publicarSecundaria } from './efectos/secundarias.js';
@@ -47,6 +48,7 @@ function mover(c, a) {
   const j = actorDelTurno(c, a);
   const r = rutaEstudiante(s, cat, j, a.x, a.y, s.turno.movimiento);
   if (r.motivo) fallo(r.motivo);
+  const origen = { x: j.x, y: j.y };
   let previo = { x: j.x, y: j.y };
   let sectorActual = sectorDe(cat, j.x, j.y);
   s.turno.movimiento -= r.coste;
@@ -66,6 +68,7 @@ function mover(c, a) {
   }
   emitir(c, { tipo: 'mueve', jugadorMueve: j.id, ruta: r.ruta });
   emitir(c, { tipo: 'pasos', jugador: j.id, total: s.turno.pasosGastados });
+  seguir(c, j, origen, r.ruta);
 }
 
 // ---------- Interacciones ----------
@@ -76,6 +79,7 @@ function explorar(c, a) {
   if (!p) fallo('Ese punto no existe');
   if (!junto(c.s, c.cat, j, p)) fallo('Debes estar en una casilla que comparta lado con el mueble (no en diagonal ni con un muro en medio)');
   validarExploracion(c, a.punto);
+  comprobarLuz(c, p);
   usarInteraccion(c);
   resolverExploracion(c, j, a.punto, 'explorar');
 }
@@ -117,6 +121,7 @@ function rastrear(c, a) {
   if (!junto(s, c.cat, j, p)) fallo('Debes estar al lado del mueble (no en diagonal ni con un muro en medio)');
   if (s.puntos[a.punto].ficha) fallo('Solo se rastrean puntos agotados');
   if (s.rastreosHoy.includes(a.punto)) fallo('Este punto ya se ha rastreado hoy');
+  comprobarLuz(c, p);
   usarInteraccion(c);
   s.rastreosHoy.push(a.punto);
   registrar(c, `🐾 ${j.nombre} rastrea junto al mueble`);
@@ -160,16 +165,30 @@ function lanzar(c, a) {
   const eco = efectoActivo(s, 'EVE27');
   const conEco = eco && !eco.datos.usados.includes(j.id);
   if (conEco) coste = Math.max(1, coste - 1);
-  if (j.magia < coste) fallo(`Necesitas ${coste} de magia y tienes ${j.magia}`);
+  // Hechizo en pareja: un compañero a tu lado paga la mitad del coste (redondeando hacia abajo)
+  let parte = 0, companero = null;
+  if (a.pareja) {
+    companero = jugadorPorId(s, a.pareja);
+    if (!companero || companero.id === j.id || !companero.activo) fallo('Elige a un compañero que esté en el tablero');
+    if (!junto(s, c.cat, j, companero)) fallo('Para pagar en pareja, el compañero tiene que estar a tu lado');
+    parte = Math.floor(coste / 2);
+    if (parte < 1) fallo('Este hechizo cuesta 1: no se puede pagar entre dos');
+    if (companero.magia < parte) fallo(`${companero.nombre} tendría que poner ${parte} de magia y tiene ${companero.magia}`);
+  }
+  if (j.magia < coste - parte) fallo(`Necesitas ${coste - parte} de magia y tienes ${j.magia}`);
   const aplicar = manejador.lanzar(c, j, a.objetivo, def);
   // Reservar la magia, aplicar y devolverla si el impacto se anula por completo
-  j.magia -= coste;
+  j.magia -= coste - parte;
+  if (companero) companero.magia -= parte;
   if (conEco) eco.datos.usados.push(j.id);
   s.turno.hechizos++;
-  registrar(c, `✨ ${j.nombre} lanza ${def.nombre} (${coste} de magia)`, 'magia');
+  registrar(c, companero
+    ? `✨ ${j.nombre} lanza ${def.nombre} en pareja con ${companero.nombre} (${coste - parte} + ${parte} de magia)`
+    : `✨ ${j.nombre} lanza ${def.nombre} (${coste} de magia)`, 'magia');
   const r = aplicar() || {};
   if (r.anulado) {
-    j.magia += coste;
+    j.magia += coste - parte;
+    if (companero) companero.magia += parte;
     registrar(c, `↩️ Se devuelve la magia de ${def.nombre}`);
   }
   emitir(c, { tipo: 'lanzar', jugadorLanza: j.id, carta: a.carta, anulado: !!r.anulado });
@@ -204,6 +223,30 @@ function descartarPropio(c, a) {
   quitarCarta(j, a.carta);
   s.descarteMagia.push(a.carta);
   registrar(c, `🗑️ ${j.nombre} descarta ${defCarta(c, a.carta).nombre}`);
+}
+
+// Casa Verde (astucia): una vez al día, 2 pasos más
+function impulso(c, a) {
+  const { s } = c;
+  const j = actorDelTurno(c, a);
+  if (j.casa !== 'verde') fallo('Solo la Casa Verde tiene esta habilidad');
+  if (j.usos.impulso === s.dia) fallo('Ya has usado hoy la astucia de tu casa');
+  j.usos.impulso = s.dia;
+  s.turno.movimiento += 2;
+  registrar(c, `🍃 Astucia de la Casa Verde: ${j.nombre} suma 2 pasos`);
+}
+
+// Aventura del rescate: llevar a Nico de la mano (gratis, estando a su lado)
+function guiar(c, a) {
+  const { s } = c;
+  const j = actorDelTurno(c, a);
+  const nico = (s.aliados || []).find(x => x.tipo === 'perdido' && (!a.aliado || x.id === a.aliado));
+  if (!nico) fallo('Aquí no hay nadie a quien guiar');
+  if (nico.guia === j.id) fallo('Ya lo llevas contigo');
+  if (!junto(s, c.cat, j, nico)) fallo('Ponte a su lado para llevarlo contigo');
+  nico.guia = j.id;
+  registrar(c, `🤝 ${j.nombre} lleva a Nico de la mano`, 'mision');
+  emitir(c, { tipo: 'guiar', jugador: j.id, aliado: nico.id });
 }
 
 function finTurno(c, a) {
@@ -358,7 +401,7 @@ function prueba(c, a) {
 
 export const ACCIONES = {
   mover, explorar, actividad, descansar, rastrear, revelarPaso, restaurar,
-  lanzar, usar, entregar, descartarPropio, finTurno,
+  lanzar, usar, entregar, descartarPropio, finTurno, impulso, guiar,
   descartar, reaccionar, elegirFichas, elegirCarta, cambiarSecundaria,
   prueba
 };
