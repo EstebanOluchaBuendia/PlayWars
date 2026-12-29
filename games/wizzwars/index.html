@@ -64,6 +64,21 @@
     <button type="button" class="boton icono" id="btn-prueba" aria-label="Herramientas de prueba" hidden>🧪</button>
   </header>
 
+  <!-- Izquierda: mazo boca abajo y objetos (objetos, ayudas y mejoras) -->
+  <aside class="riel riel-objetos" id="riel-objetos" aria-label="Objetos del estudiante">
+    <div class="mazo-zona">
+      <button type="button" class="mazo" id="mazo" aria-label="Mazo mágico">
+        <span class="carta carta-dorso" aria-hidden="true"><span class="carta-marco"></span></span>
+        <span class="mazo-cuenta" id="mazo-cuenta">0</span>
+      </button>
+      <div class="mazo-texto">
+        <b class="riel-dueno" id="dueno-mano"></b>
+        <small id="descarte-cuenta"></small>
+      </div>
+    </div>
+    <div class="mano" id="mano-objetos"></div>
+  </aside>
+
   <div class="zona-tablero">
     <canvas id="lienzo" aria-label="Tablero del castillo"></canvas>
     <div class="controles-tablero">
@@ -80,18 +95,24 @@
     <div class="avisos" id="avisos" aria-live="polite"></div>
   </div>
 
-  <aside class="lateral">
-    <div class="seleccion" id="seleccion" hidden></div>
-    <div class="panel-turno" id="panel-turno"></div>
+  <!-- Derecha: hechizos -->
+  <aside class="riel riel-hechizos" id="riel-hechizos" aria-label="Hechizos del estudiante">
+    <h3 class="riel-titulo">⚡ Hechizos <small id="cuenta-hechizos"></small></h3>
+    <div class="mano" id="mano-hechizos"></div>
+  </aside>
+
+  <div class="seleccion" id="seleccion" hidden></div>
+  <div class="panel-turno" id="panel-turno"></div>
+
+  <section class="info" aria-label="Información de la partida">
     <nav class="pestanas-cajon" role="tablist">
-      <button type="button" class="pestana-cajon" role="tab" data-pestana="mochila">🎒 Mochila</button>
       <button type="button" class="pestana-cajon" role="tab" data-pestana="secundaria">📜 Secundaria</button>
       <button type="button" class="pestana-cajon" role="tab" data-pestana="mision">🏰 Misión</button>
       <button type="button" class="pestana-cajon" role="tab" data-pestana="equipo">👥 Equipo</button>
       <button type="button" class="pestana-cajon" role="tab" data-pestana="registro">📖 Registro</button>
     </nav>
     <div class="cajon" id="cajon" role="tabpanel"></div>
-  </aside>
+  </section>
 </section>
 
 <dialog class="dialogo" id="dialogo">

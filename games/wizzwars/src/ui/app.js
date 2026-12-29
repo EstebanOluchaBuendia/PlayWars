@@ -7,7 +7,8 @@ import * as guardado from '../persistencia.js';
 import { SECUNDARIAS } from '../motor/efectos/secundarias.js';
 import { crearTablero } from './tablero.js';
 import { el, preguntar, confirmar, elegirVarios, elegirUno, avisar } from './dialogos.js';
-import { infoCelda, objetivosCarta, modoCarta, jugadorTurno, textoCarta, describirPunto, nombreLugar, ICONO_FASE } from './acciones-ui.js';
+import { infoCelda, objetivosCarta, modoCarta, jugadorTurno, describirPunto, nombreLugar, ICONO_FASE } from './acciones-ui.js';
+import { cartaEl, huecoEl, animarRobo, retirar, repartir } from './cartas-ui.js';
 
 const $ = id => document.getElementById(id);
 
@@ -32,7 +33,8 @@ export async function iniciar() {
   let apuntando = null;        // { titulo, validos: [{x, y, accion}] }
   let modoPrueba = null;       // { op, ... } a la espera de un toque en el tablero
   let revelar = false;
-  let pestana = 'mochila';
+  let pestana = 'mision';
+  let manoDe = null;           // estudiante cuyas cartas se ven
   let turnoMostrado = null;
   let decidiendo = false;
   let tablero = null;
@@ -135,6 +137,7 @@ export async function iniciar() {
       tablero = crearTablero($('lienzo'), { cat, consultas: motor.consultas, colorCasa, alTocar: tocar });
     }
     seleccion = null;
+    manoDe = null;
     apuntando = null;
     render();
     requestAnimationFrame(() => centrarEnTurno());
@@ -166,6 +169,7 @@ export async function iniciar() {
       if (historial.length > 60) historial.shift();
     }
     const anterior = estado;
+    const jAntes = jugadorMostrado(anterior);
     estado = r.estado;
     seleccion = null;
     apuntando = null;
@@ -173,6 +177,7 @@ export async function iniciar() {
     mostrarNovedades(anterior);
     tablero.animarCriaturas(anterior, r.hechos);
     render();
+    animarRobos(anterior, jAntes);
     despues();
     return true;
   }
@@ -221,6 +226,7 @@ export async function iniciar() {
     } else {
       avisar(`${ICONO_FASE[estado.fase]} ${cat.config.fases[estado.fase]} · ${tirada}`, 'info', 3000);
     }
+    if (rieles()[0].classList.contains('mano-oculta')) mostrarManos();
     centrarEnTurno();
   }
 
@@ -411,7 +417,7 @@ export async function iniciar() {
     }
   }
 
-  // Usar o lanzar una carta desde la mochila
+  // Usar o lanzar una carta de la mano
   async function usarCarta(carta) {
     const modo = modoCarta(estado, carta);
     const def = cat.magia[estado.cartas[carta]];
@@ -457,6 +463,7 @@ export async function iniciar() {
     }
     pintarSeleccion();
     pintarTurno();
+    pintarManos();
     pintarCajon();
   }
 
@@ -539,7 +546,6 @@ export async function iniciar() {
         el('span', { clase: 'pasos', texto: `👣 ${t.movimiento} ${t.movimiento === 1 ? 'paso' : 'pasos'}` }),
         el('span', { clase: 'interaccion' + (t.interaccion ? '' : ' usada'), texto: t.interaccion ? '✋ Interacción disponible' : '✋ Interacción usada' })),
       el('div', { clase: 'botones-turno' },
-        el('button', { type: 'button', clase: 'boton', texto: '🎒 Mochila', alClick: () => { pestana = 'mochila'; pintarCajon(); $('cajon').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } }),
         el('button', { type: 'button', clase: 'boton', texto: '◎ Centrar', alClick: centrarEnTurno }),
         el('button', { type: 'button', clase: 'boton principal', texto: '⏹ Terminar turno', alClick: terminarTurno }))
     );
@@ -559,46 +565,138 @@ export async function iniciar() {
   function pintarCajon() {
     for (const b of document.querySelectorAll('.pestana-cajon')) b.setAttribute('aria-selected', String(b.dataset.pestana === pestana));
     const caja = $('cajon');
-    const contenido = { mochila: cajonMochila, secundaria: cajonSecundaria, mision: cajonMision, equipo: cajonEquipo, registro: cajonRegistro }[pestana]();
+    const contenido = { secundaria: cajonSecundaria, mision: cajonMision, equipo: cajonEquipo, registro: cajonRegistro }[pestana]();
     caja.replaceChildren(...contenido);
   }
 
-  function filaCarta(carta, botones) {
-    const t = textoCarta(cat, estado.cartas[carta]);
-    return el('div', { clase: 'fila-carta tipo-' + t.tipo },
-      el('div', { clase: 'carta-icono', texto: t.icono }),
-      el('div', { clase: 'carta-texto' }, el('b', { texto: t.nombre }), t.detalle ? el('small', { texto: t.detalle }) : null, el('span', { texto: t.efecto })),
-      botones.length ? el('div', { clase: 'carta-botones' }, botones) : null);
+  // ---------- Manos de cartas: objetos a la izquierda, hechizos a la derecha ----------
+  // Se muestran las cartas de quien tiene que actuar: quien decide algo o, si no, quien tiene el turno.
+  function jugadorMostrado(s = estado) {
+    const p = s.pendiente;
+    if (p && p.jugador) return s.jugadores.find(x => x.id === p.jugador);
+    return jugadorTurno(s) || s.jugadores.find(x => x.id === manoDe) || s.jugadores[0];
   }
 
-  function cajonMochila() {
-    const j = jugadorTurno(estado);
-    if (!j) return [el('p', { clase: 'vacio', texto: 'La mochila se muestra durante el turno de cada estudiante.' })];
-    const activo = !estado.pendiente && !estado.resultado;
-    const boton = (texto, accion, clase = '') => el('button', { type: 'button', clase: 'boton pequeno ' + clase, texto, disabled: !activo, alClick: accion });
-    const adyacentes = estado.jugadores.filter(a => a.id !== j.id && a.activo && Math.abs(a.x - j.x) + Math.abs(a.y - j.y) === 1);
-    const seccion = (titulo, cartas, crearBotones) => [
-      el('h4', { texto: `${titulo} (${cartas.length})` }),
-      ...(cartas.length ? cartas.map(k => filaCarta(k, crearBotones(k))) : [el('p', { clase: 'vacio', texto: 'Nada todavía' })])
-    ];
-    const botonesObjeto = k => {
-      const modo = modoCarta(estado, k);
-      const lista = [];
-      if (modo !== 'pasivo') lista.push(boton('Usar', () => usarCarta(k), 'principal'));
-      if (adyacentes.length) lista.push(boton('Dar', async () => {
-        const a = adyacentes.length === 1 ? adyacentes[0].id : await elegirUno({ titulo: '¿A quién?', opciones: adyacentes.map(x => ({ valor: x.id, titulo: x.nombre })) });
-        if (a) aplicar({ tipo: 'entregar', carta: k, a });
-      }));
-      lista.push(boton('Tirar', async () => { if (await confirmar('Descartar', `¿Tirar ${cat.magia[estado.cartas[k]].nombre}? Va al descarte.`, 'Tirar')) aplicar({ tipo: 'descartarPropio', carta: k }); }));
-      return lista;
+  // Hay un relevo a punto de mostrarse: las cartas nuevas se reparten al cerrarlo
+  const esperandoRelevo = () => !!estado.turno && !estado.pendiente && !estado.resultado && estado.ronda + '-' + estado.turno.jugador !== turnoMostrado;
+
+  function puedeActuar(j) {
+    const t = jugadorTurno(estado);
+    return !!t && t.id === j.id && !estado.pendiente && !estado.resultado && !decidiendo;
+  }
+
+  function claseUso(j, k) {
+    if (!puedeActuar(j)) return '';
+    if (j.mejoras.includes(k)) return 'pasiva';
+    const modo = modoCarta(estado, k);
+    if (modo === 'pasivo' || modo === 'reaccion') return 'pasiva';
+    if (j.hechizos.includes(k) && j.magia < cat.magia[estado.cartas[k]].coste) return 'sin-magia';
+    return 'usable';
+  }
+
+  const rieles = () => [$('riel-objetos'), $('riel-hechizos')];
+  const manos = () => [$('mano-objetos'), $('mano-hechizos')];
+
+  function pintarManos() {
+    const j = jugadorMostrado();
+    const cambio = manoDe !== j.id;
+    if (cambio && manoDe !== null) { retirar(manos()[0], -40); retirar(manos()[1], 40); }
+    manoDe = j.id;
+    for (const r of rieles()) r.style.setProperty('--c', colorCasa(j.casa));
+
+    const n = estado.mazoMagia.length;
+    const mazo = $('mazo');
+    $('mazo-cuenta').textContent = n;
+    mazo.dataset.grosor = n > 30 ? 3 : n > 12 ? 2 : n > 0 ? 1 : 0;
+    mazo.classList.toggle('vacio', n === 0);
+    mazo.classList.toggle('conocida', estado.conocidas.magiaArriba.length > 0);
+    $('dueno-mano').textContent = j.nombre;
+    $('descarte-cuenta').textContent = `Descarte: ${estado.descarteMagia.length}`;
+
+    const carta = k => cartaEl(cat, estado.cartas[k], { id: k, etiqueta: 'button', clase: claseUso(j, k), alClick: () => verCarta(j.id, k) });
+    const grupo = (titulo, cartas, capacidad, hueco) => el('div', { clase: 'grupo-cartas' },
+      el('h4', { clase: 'grupo-titulo', texto: capacidad ? `${titulo} ${cartas.length}/${capacidad}` : titulo }),
+      el('div', { clase: 'cartas' }, cartas.map(carta), Array.from({ length: Math.max(0, capacidad - cartas.length) }, () => huecoEl(hueco))));
+    manos()[0].replaceChildren(
+      grupo('Objetos', j.objetos, cat.config.objetos, 'Objeto'),
+      grupo('Ayudas', j.ayudas, cat.config.ayudas, 'Ayuda'),
+      j.mejoras.length ? grupo('Mejoras', j.mejoras, 0) : null);
+    manos()[1].replaceChildren(el('div', { clase: 'cartas' }, j.hechizos.map(carta)));
+    $('cuenta-hechizos').textContent = j.hechizos.length;
+
+    const oculta = rieles()[0].classList.contains('mano-oculta');
+    if ((cambio || oculta) && esperandoRelevo()) rieles().forEach(r => r.classList.add('mano-oculta'));
+    else if (cambio || oculta) mostrarManos();
+  }
+
+  function mostrarManos() {
+    rieles().forEach(r => r.classList.remove('mano-oculta'));
+    repartir(manos());
+  }
+
+  // Cartas que acaban de llegar a la mano mostrada: las del mazo vuelan desde él
+  function animarRobos(anterior, jAntes) {
+    const j = jugadorMostrado();
+    if (!jAntes || jAntes.id !== j.id || rieles()[0].classList.contains('mano-oculta')) return;
+    const antes = new Set([...jAntes.hechizos, ...jAntes.objetos, ...jAntes.ayudas, ...jAntes.mejoras]);
+    const delMazo = new Set([...anterior.mazoMagia, ...anterior.descarteMagia]);
+    const nuevas = [...j.hechizos, ...j.objetos, ...j.ayudas, ...j.mejoras].filter(k => !antes.has(k));
+    let i = 0;
+    for (const k of nuevas) {
+      const destino = document.querySelector(`.mano [data-carta="${k}"]`);
+      if (!destino) continue;
+      if (delMazo.has(k)) animarRobo($('mazo'), destino, 220 * i++);
+      else {
+        destino.classList.add('recien');
+        setTimeout(() => destino.classList.remove('recien'), 1600);
+      }
+    }
+  }
+
+  $('mazo').onclick = () => {
+    if (!estado) return;
+    const arriba = estado.conocidas.magiaArriba[0];
+    avisar(`🂠 Mazo mágico: ${estado.mazoMagia.length} cartas · descarte: ${estado.descarteMagia.length}` +
+      (arriba ? ` · arriba: ${cat.magia[estado.cartas[arriba]].nombre}` : ''), 'info', 3500);
+  };
+
+  // Carta ampliada con lo que se puede hacer con ella
+  async function verCarta(jid, k) {
+    const j = estado.jugadores.find(x => x.id === jid);
+    if (!j || ![...j.hechizos, ...j.objetos, ...j.ayudas, ...j.mejoras].includes(k)) return;
+    const tipo = estado.cartas[k];
+    const d = cat.magia[tipo];
+    const activo = puedeActuar(j);
+    const esHechizo = j.hechizos.includes(k);
+    const esMejora = j.mejoras.includes(k);
+    const modo = esMejora ? 'mejora' : modoCarta(estado, k);
+    const notas = {
+      pasivo: 'Funciona sola mientras la lleves.',
+      reaccion: 'Se usa cuando una criatura te ataca: te lo preguntaremos en ese momento.',
+      mejora: 'Mejora permanente: ya está aplicada.'
     };
-    return [
-      el('p', { clase: 'mochila-de', texto: `Mochila de ${j.nombre}` }),
-      ...seccion('Hechizos', j.hechizos, k => (['reaccion', 'pasivo'].includes(modoCarta(estado, k)) ? [] : [boton('Lanzar', () => usarCarta(k), 'principal')])),
-      ...seccion(`Objetos · máx. ${cat.config.objetos}`, j.objetos, botonesObjeto),
-      ...seccion(`Ayudas · máx. ${cat.config.ayudas}`, j.ayudas, botonesObjeto),
-      ...seccion('Mejoras', j.mejoras, () => [])
-    ];
+    const adyacentes = esHechizo || esMejora ? [] : estado.jugadores.filter(a => a.id !== j.id && a.activo && Math.abs(a.x - j.x) + Math.abs(a.y - j.y) === 1);
+    const botones = [{ texto: 'Cerrar', valor: null }];
+    if (activo && !esHechizo && !esMejora) {
+      botones.push({ texto: '🗑️ Tirar', valor: 'tirar' });
+      if (adyacentes.length) botones.push({ texto: '🎁 Dar', valor: 'dar' });
+    }
+    if (activo && !notas[modo]) botones.push({ texto: esHechizo ? `✨ Lanzar · ${d.coste} de magia` : '✋ Usar', valor: 'usar', clase: 'principal' });
+    let nota = notas[modo] || null;
+    if (!nota && !activo) nota = estado.resultado ? null : `Se usa durante el turno de ${j.nombre}.`;
+    if (!nota && esHechizo && j.magia < d.coste) nota = `Te falta magia: tienes ${j.magia}.`;
+    const v = await preguntar({
+      clase: 'dialogo-carta',
+      cuerpo: [cartaEl(cat, tipo, { clase: 'carta-grande' }), nota ? el('p', { clase: 'nota-carta', texto: nota }) : null],
+      botones
+    });
+    if (!v || !puedeActuar(j)) return;
+    if (v === 'usar') usarCarta(k);
+    if (v === 'dar') {
+      const a = adyacentes.length === 1 ? adyacentes[0].id : await elegirUno({ titulo: '¿A quién se lo das?', opciones: adyacentes.map(x => ({ valor: x.id, titulo: x.nombre })) });
+      if (a) aplicar({ tipo: 'entregar', carta: k, a });
+    }
+    if (v === 'tirar' && await confirmar('Descartar', `¿Tirar ${d.nombre}? Va al descarte.`, 'Tirar')) aplicar({ tipo: 'descartarPropio', carta: k });
   }
 
   function progresoSecundaria() {

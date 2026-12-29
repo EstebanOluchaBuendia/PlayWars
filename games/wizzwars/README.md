@@ -30,13 +30,33 @@ games/wizzwars/
 │   │   └── efectos/         Un manejador por carta, acontecimiento, lugar, secundaria y aventura
 │   ├── persistencia.js  Guardado en localStorage, ranuras, exportar e importar
 │   └── ui/              Interfaz: app.js (pantallas y flujo), tablero.js (canvas), sprites.js,
-│                        acciones-ui.js (qué se puede hacer en cada casilla), dialogos.js
+│                        acciones-ui.js (qué se puede hacer en cada casilla), dialogos.js,
+│                        cartas-ui.js (cartas 5:7, mazo y animaciones de robar y repartir)
 └── tests/               Pruebas del motor
 ```
 
 **Cómo encajan.** La interfaz nunca decide una regla. Envía acciones con `motor.aplicar(estado, acción)`, que devuelve un estado nuevo o un error sin tocar el original. Para saber qué botones mostrar, la interfaz llama a `motor.probar`, que ensaya la acción sin aplicarla. Así cada casilla ofrece solo las acciones posibles o explica por qué no se puede.
 
 **Partida reproducible.** El azar sale de una semilla guardada en el estado, así que la misma semilla con las mismas acciones da la misma partida.
+
+## Pantalla de juego
+
+- **Izquierda:** el mazo mágico boca abajo, con el número de cartas que quedan y el descarte. Debajo están los objetos, las ayudas y las mejoras de quien está jugando, como cartas. Los huecos vacíos muestran cuántos objetos y ayudas caben todavía.
+- **Centro:** el tablero.
+- **Derecha:** los hechizos, también como cartas.
+
+Todas las cartas tienen formato 5:7.
+
+- **Usar una carta.** Al tocarla se amplía y aparecen sus botones: Lanzar o Usar, Dar y Tirar.
+- **Brillo.** Las cartas que se pueden usar en ese momento brillan en dorado. Los hechizos para los que no llega la magia salen apagados.
+- **Robar.** Al robar, cada carta vuela desde el mazo hasta su sitio y se da la vuelta.
+- **Cambio de jugador.** Las cartas del anterior se retiran y se reparten las del siguiente, después de la ventana de relevo.
+
+Cómo se reparte el espacio:
+
+- **Móvil en vertical:** tablero arriba. Debajo, el turno, una fila de objetos con el mazo y una fila de hechizos, las dos deslizables.
+- **Desde 700 px:** las manos van a los lados del tablero.
+- **Desde 1200 px:** todo cabe en una pantalla, con la información de la partida bajo los hechizos.
 
 ## Guardado
 
