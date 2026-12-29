@@ -1,0 +1,4 @@
+# Construye la beta jugable
+Lee los nueve capítulos numerados y data/. Implementa el juego cooperativo en español, sin servicios externos. La beta excluye campaña, modo competitivo y arte final. No añadas reglas de proyectos anteriores. Usa los valores de prueba como configuración editable. Prioriza el motor y sus pruebas, luego la interfaz táctil. Entrega instrucciones de arranque, guardado y pruebas, y una lista de desviaciones. Ejecuta los casos del capítulo 9 sin declarar aprobados los que no hayas probado.
+
+Los JSON son catálogos de diseño, no código de efectos. Implementa un manejador por identificador y verifica cobertura. Las claves de data/mapa.json contienen las filas, los centros en orden de sector, los puntos físicos y los pasos. La lista fichas de configuracion.json expresa robos y debe mezclarse antes de asignarse. Todos los capítulos se reproducen también en el GDD consolidado externo, que no hace falta adjuntar a este paquete.

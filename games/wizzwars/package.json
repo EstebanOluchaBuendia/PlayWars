@@ -1,0 +1,9 @@
+{
+  "name": "wizzwars",
+  "private": true,
+  "type": "module",
+  "description": "WizzWars · beta jugable (motor y pruebas). Sin dependencias.",
+  "scripts": {
+    "test": "node --test"
+  }
+}

@@ -1,0 +1,152 @@
+[
+  {
+    "id": "EVE01",
+    "nombre": "Escaleras caprichosas",
+    "efecto": "Conecta dos centros aleatorios como paso de un movimiento"
+  },
+  {
+    "id": "EVE02",
+    "nombre": "Retratos despiertos",
+    "efecto": "Conecta galería y biblioteca por un paso"
+  },
+  {
+    "id": "EVE03",
+    "nombre": "Viento favorable",
+    "efecto": "Cada estudiante suma dos pasos al tirar"
+  },
+  {
+    "id": "EVE04",
+    "nombre": "Suelo pegajoso",
+    "efecto": "Cada estudiante resta un paso al tirar"
+  },
+  {
+    "id": "EVE05",
+    "nombre": "Limpieza general",
+    "efecto": "Reponer hasta tres fichas agotadas al azar"
+  },
+  {
+    "id": "EVE06",
+    "nombre": "Hallazgo en el bosque",
+    "efecto": "Reponer hasta dos fichas agotadas del bosque"
+  },
+  {
+    "id": "EVE07",
+    "nombre": "Libros ordenados",
+    "efecto": "Reponer hasta dos fichas agotadas de estantería"
+  },
+  {
+    "id": "EVE08",
+    "nombre": "Rastro de polvo",
+    "efecto": "Mostrar una ficha aleatoria de mazmorras"
+  },
+  {
+    "id": "EVE09",
+    "nombre": "Brillo fugaz",
+    "efecto": "Mostrar dos fichas aleatorias del exterior"
+  },
+  {
+    "id": "EVE10",
+    "nombre": "Chispa azul",
+    "efecto": "Cada estudiante activo recupera una magia"
+  },
+  {
+    "id": "EVE11",
+    "nombre": "Banquete",
+    "efecto": "Cada estudiante activo del castillo recupera dos corazones"
+  },
+  {
+    "id": "EVE12",
+    "nombre": "Aire fresco",
+    "efecto": "Cada estudiante activo del exterior recupera un corazón"
+  },
+  {
+    "id": "EVE13",
+    "nombre": "Cerraduras flojas",
+    "efecto": "Desbloquear un cierre ordinario al azar"
+  },
+  {
+    "id": "EVE14",
+    "nombre": "Campanadas",
+    "efecto": "Actividades de sala disponibles de nuevo hoy para todos"
+  },
+  {
+    "id": "EVE15",
+    "nombre": "Trampilla",
+    "efecto": "Un estudiante activo al azar viaja al embarcadero"
+  },
+  {
+    "id": "EVE16",
+    "nombre": "Armaduras inquietas",
+    "efecto": "Aparece una armadura en la galería"
+  },
+  {
+    "id": "EVE17",
+    "nombre": "Arañas sueltas",
+    "efecto": "Aparecen dos arañas comunes en el bosque"
+  },
+  {
+    "id": "EVE18",
+    "nombre": "Visita incómoda",
+    "efecto": "Aparece un troll en mazmorras"
+  },
+  {
+    "id": "EVE19",
+    "nombre": "Ratas de biblioteca",
+    "efecto": "Aparecen dos ratas en biblioteca"
+  },
+  {
+    "id": "EVE20",
+    "nombre": "Sueño profundo",
+    "efecto": "Las criaturas comunes pierden su próxima activación"
+  },
+  {
+    "id": "EVE21",
+    "nombre": "Niebla",
+    "efecto": "Restar uno a alcances ofensivos, mínimo uno"
+  },
+  {
+    "id": "EVE22",
+    "nombre": "Noche estrellada",
+    "efecto": "Mostrar una ficha de la torre"
+  },
+  {
+    "id": "EVE23",
+    "nombre": "Pasillo libre",
+    "efecto": "Conecta enfermería y patio exterior por un paso"
+  },
+  {
+    "id": "EVE24",
+    "nombre": "Exploradores",
+    "efecto": "La primera exploración del equipo concede un robo mágico adicional"
+  },
+  {
+    "id": "EVE25",
+    "nombre": "Trampa de tinta",
+    "efecto": "El siguiente jugador que explore pierde un corazón tras resolver su ficha"
+  },
+  {
+    "id": "EVE26",
+    "nombre": "Luz de luna",
+    "efecto": "Mostrar una ficha aleatoria de cada sector del bosque"
+  },
+  {
+    "id": "EVE27",
+    "nombre": "Eco mágico",
+    "efecto": "El primer hechizo de cada estudiante cuesta uno menos, mínimo uno"
+  },
+  {
+    "id": "EVE28",
+    "nombre": "Sed de magia",
+    "efecto": "Cada estudiante activo gira un punto disponible"
+  },
+  {
+    "id": "EVE29",
+    "nombre": "Huida rápida",
+    "efecto": "El primer estudiante que derrote una criatura gana tres pasos ese turno"
+  },
+  {
+    "id": "EVE30",
+    "nombre": "Nueva pista",
+    "efecto": "Mostrar una ficha al azar del castillo"
+  }
+]

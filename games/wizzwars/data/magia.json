@@ -1,0 +1,245 @@
+[
+  {
+    "id": "MAG01",
+    "nombre": "Expelliarmus",
+    "tipo": "inicial",
+    "copias": 0,
+    "coste": 1,
+    "alcance": 4,
+    "efecto": "1 daño"
+  },
+  {
+    "id": "MAG02",
+    "nombre": "Alohomora",
+    "tipo": "hechizo",
+    "copias": 4,
+    "coste": 2,
+    "alcance": 1,
+    "efecto": "Abre una cerradura"
+  },
+  {
+    "id": "MAG03",
+    "nombre": "Incendio",
+    "tipo": "hechizo",
+    "copias": 3,
+    "coste": 3,
+    "alcance": 4,
+    "efecto": "3 daños"
+  },
+  {
+    "id": "MAG04",
+    "nombre": "Protego",
+    "tipo": "hechizo",
+    "copias": 3,
+    "coste": 1,
+    "alcance": 0,
+    "efecto": "Reacción. Evita 2 daños propios"
+  },
+  {
+    "id": "MAG05",
+    "nombre": "Accio",
+    "tipo": "hechizo",
+    "copias": 2,
+    "coste": 2,
+    "alcance": 4,
+    "efecto": "Explora a distancia gastando la interacción"
+  },
+  {
+    "id": "MAG06",
+    "nombre": "Revelio",
+    "tipo": "hechizo",
+    "copias": 3,
+    "coste": 1,
+    "alcance": 4,
+    "efecto": "Mira dos fichas o abre un paso secreto"
+  },
+  {
+    "id": "MAG07",
+    "nombre": "Depulso",
+    "tipo": "hechizo",
+    "copias": 2,
+    "coste": 1,
+    "alcance": 3,
+    "efecto": "Empuja dos pasos en línea ortogonal alejando al enemigo, hasta el primer obstáculo"
+  },
+  {
+    "id": "MAG08",
+    "nombre": "Bombarda",
+    "tipo": "hechizo",
+    "copias": 1,
+    "coste": 4,
+    "alcance": 4,
+    "efecto": "4 daños o abre un muro agrietado"
+  },
+  {
+    "id": "MAG09",
+    "nombre": "Desmaius",
+    "tipo": "hechizo",
+    "copias": 2,
+    "coste": 3,
+    "alcance": 3,
+    "efecto": "2 daños y pierde su próxima activación, sin acumular"
+  },
+  {
+    "id": "MAG10",
+    "nombre": "Expecto Patronum",
+    "tipo": "especial",
+    "copias": 0,
+    "coste": 2,
+    "alcance": 5,
+    "efecto": "Expulsa un dementor sin botín"
+  },
+  {
+    "id": "MAG11",
+    "nombre": "Llave",
+    "tipo": "consumible",
+    "copias": 7,
+    "coste": 0,
+    "alcance": 1,
+    "efecto": "Abre una cerradura"
+  },
+  {
+    "id": "MAG12",
+    "nombre": "Poción curativa",
+    "tipo": "consumible",
+    "copias": 4,
+    "coste": 0,
+    "alcance": 1,
+    "efecto": "Recupera 2 corazones propios o de un aliado"
+  },
+  {
+    "id": "MAG13",
+    "nombre": "Poción azul",
+    "tipo": "consumible",
+    "copias": 4,
+    "coste": 0,
+    "alcance": 1,
+    "efecto": "Recupera 2 de magia propia o de un aliado"
+  },
+  {
+    "id": "MAG14",
+    "nombre": "Chocolate",
+    "tipo": "consumible",
+    "copias": 3,
+    "coste": 0,
+    "alcance": 0,
+    "efecto": "Recupera 1 corazón y 1 magia"
+  },
+  {
+    "id": "MAG15",
+    "nombre": "Traslador",
+    "tipo": "consumible",
+    "copias": 2,
+    "coste": 0,
+    "alcance": 0,
+    "efecto": "Viaja a un sector ya visitado por ti"
+  },
+  {
+    "id": "MAG16",
+    "nombre": "Escoba",
+    "tipo": "equipo",
+    "copias": 2,
+    "coste": 0,
+    "alcance": 0,
+    "efecto": "Suma 2 al movimiento al tirar"
+  },
+  {
+    "id": "MAG17",
+    "nombre": "Varita de roble",
+    "tipo": "equipo",
+    "copias": 2,
+    "coste": 0,
+    "alcance": 0,
+    "efecto": "Primer impacto ofensivo propio del turno suma 1 daño"
+  },
+  {
+    "id": "MAG18",
+    "nombre": "Capa",
+    "tipo": "equipo",
+    "copias": 2,
+    "coste": 0,
+    "alcance": 0,
+    "efecto": "Evita ser elegido por criaturas con detección a más de dos pasos"
+  },
+  {
+    "id": "MAG19",
+    "nombre": "Llave maestra",
+    "tipo": "equipo",
+    "copias": 1,
+    "coste": 0,
+    "alcance": 1,
+    "efecto": "Abre una cerradura por turno"
+  },
+  {
+    "id": "MAG20",
+    "nombre": "Escudo",
+    "tipo": "equipo",
+    "copias": 2,
+    "coste": 0,
+    "alcance": 0,
+    "efecto": "Reduce en 1 el primer daño recibido por ronda"
+  },
+  {
+    "id": "MAG21",
+    "nombre": "Fantasma",
+    "tipo": "ayuda",
+    "copias": 3,
+    "coste": 0,
+    "alcance": "global",
+    "efecto": "Mira tres fichas cualesquiera"
+  },
+  {
+    "id": "MAG22",
+    "nombre": "Lechuza",
+    "tipo": "ayuda",
+    "copias": 2,
+    "coste": 0,
+    "alcance": "global",
+    "efecto": "Envía un objeto a cualquier aliado"
+  },
+  {
+    "id": "MAG23",
+    "nombre": "Curandera",
+    "tipo": "ayuda",
+    "copias": 2,
+    "coste": 0,
+    "alcance": 0,
+    "efecto": "Recupera toda tu vida"
+  },
+  {
+    "id": "MAG24",
+    "nombre": "Guía",
+    "tipo": "ayuda",
+    "copias": 2,
+    "coste": 0,
+    "alcance": 0,
+    "efecto": "Suma 4 pasos al movimiento restante"
+  },
+  {
+    "id": "MAG25",
+    "nombre": "Profesor",
+    "tipo": "ayuda",
+    "copias": 2,
+    "coste": 0,
+    "alcance": 0,
+    "efecto": "Recupera toda tu magia"
+  },
+  {
+    "id": "MAG26",
+    "nombre": "Reserva mágica",
+    "tipo": "mejora",
+    "copias": 2,
+    "coste": 0,
+    "alcance": 0,
+    "efecto": "Aumenta en 1 la capacidad de magia y rellena ese punto"
+  },
+  {
+    "id": "MAG27",
+    "nombre": "Corazón extra",
+    "tipo": "mejora",
+    "copias": 2,
+    "coste": 0,
+    "alcance": 0,
+    "efecto": "Aumenta en 1 la capacidad de vida y rellena ese punto"
+  }
+]

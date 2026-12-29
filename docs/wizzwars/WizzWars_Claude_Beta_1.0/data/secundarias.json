@@ -1,0 +1,182 @@
+[
+  {
+    "id": "SEC01",
+    "nombre": "Dos lecturas",
+    "objetivo": "Explorar dos estanterías distintas",
+    "premio": "Carta"
+  },
+  {
+    "id": "SEC02",
+    "nombre": "En el bosque",
+    "objetivo": "Explorar en el bosque de noche",
+    "premio": "Doble"
+  },
+  {
+    "id": "SEC03",
+    "nombre": "A buen recaudo",
+    "objetivo": "Abrir un cofre cerrado",
+    "premio": "Carta"
+  },
+  {
+    "id": "SEC04",
+    "nombre": "Ronda de aulas",
+    "objetivo": "Activar biblioteca y encantamientos",
+    "premio": "Magia"
+  },
+  {
+    "id": "SEC05",
+    "nombre": "En el muelle",
+    "objetivo": "Explorar en el embarcadero",
+    "premio": "Vista"
+  },
+  {
+    "id": "SEC06",
+    "nombre": "Excursión",
+    "objetivo": "Entrar en tres sectores distintos",
+    "premio": "Carta"
+  },
+  {
+    "id": "SEC07",
+    "nombre": "Exploradores",
+    "objetivo": "Retirar tres fichas",
+    "premio": "Doble"
+  },
+  {
+    "id": "SEC08",
+    "nombre": "Un paso adelante",
+    "objetivo": "Explorar en las mazmorras",
+    "premio": "Vida"
+  },
+  {
+    "id": "SEC09",
+    "nombre": "A cielo abierto",
+    "objetivo": "Explorar en dos sectores exteriores distintos",
+    "premio": "Carta"
+  },
+  {
+    "id": "SEC10",
+    "nombre": "Al caer el sol",
+    "objetivo": "Activar una actividad exterior de noche",
+    "premio": "Carta"
+  },
+  {
+    "id": "SEC11",
+    "nombre": "Curiosidad",
+    "objetivo": "Mirar una ficha sin retirarla",
+    "premio": "Vida"
+  },
+  {
+    "id": "SEC12",
+    "nombre": "En pareja",
+    "objetivo": "Regalar un objeto a un aliado",
+    "premio": "Carta"
+  },
+  {
+    "id": "SEC13",
+    "nombre": "Rastros",
+    "objetivo": "Rastrear una criatura",
+    "premio": "Magia"
+  },
+  {
+    "id": "SEC14",
+    "nombre": "Duelo",
+    "objetivo": "Derrotar una criatura",
+    "premio": "Carta"
+  },
+  {
+    "id": "SEC15",
+    "nombre": "Con cuidado",
+    "objetivo": "Descansar en el exterior",
+    "premio": "Vista"
+  },
+  {
+    "id": "SEC16",
+    "nombre": "Puertas abiertas",
+    "objetivo": "Cruzar dos pasos diferentes",
+    "premio": "Vida"
+  },
+  {
+    "id": "SEC17",
+    "nombre": "Equipaje",
+    "objetivo": "Explorar un armario",
+    "premio": "Carta"
+  },
+  {
+    "id": "SEC18",
+    "nombre": "A medianoche",
+    "objetivo": "Retirar una ficha en medianoche",
+    "premio": "Doble"
+  },
+  {
+    "id": "SEC19",
+    "nombre": "Ojo avizor",
+    "objetivo": "Activar la torre",
+    "premio": "Vista"
+  },
+  {
+    "id": "SEC20",
+    "nombre": "Tras las huellas",
+    "objetivo": "Entrar en el bosque y después en el lago",
+    "premio": "Carta"
+  },
+  {
+    "id": "SEC21",
+    "nombre": "En las alturas",
+    "objetivo": "Visitar lechucería y torre",
+    "premio": "Magia"
+  },
+  {
+    "id": "SEC22",
+    "nombre": "Camino de vuelta",
+    "objetivo": "Cruzar del exterior al castillo",
+    "premio": "Vida"
+  },
+  {
+    "id": "SEC23",
+    "nombre": "Tesoros",
+    "objetivo": "Explorar dos cofres distintos",
+    "premio": "Doble"
+  },
+  {
+    "id": "SEC24",
+    "nombre": "Botánica",
+    "objetivo": "Activar los invernaderos",
+    "premio": "Vista"
+  },
+  {
+    "id": "SEC25",
+    "nombre": "Pasos rápidos",
+    "objetivo": "Gastar siete pasos en un solo turno",
+    "premio": "Carta"
+  },
+  {
+    "id": "SEC26",
+    "nombre": "Al agua",
+    "objetivo": "Activar el lago",
+    "premio": "Magia"
+  },
+  {
+    "id": "SEC27",
+    "nombre": "Entre estantes",
+    "objetivo": "Explorar en la biblioteca",
+    "premio": "Carta"
+  },
+  {
+    "id": "SEC28",
+    "nombre": "Recorrido nocturno",
+    "objetivo": "Entrar en dos sectores distintos de noche",
+    "premio": "Doble"
+  },
+  {
+    "id": "SEC29",
+    "nombre": "El patio",
+    "objetivo": "Explorar en el patio exterior",
+    "premio": "Vida"
+  },
+  {
+    "id": "SEC30",
+    "nombre": "Descubrimiento",
+    "objetivo": "Aprender un hechizo nuevo",
+    "premio": "Magia"
+  }
+]

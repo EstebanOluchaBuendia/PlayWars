@@ -1,0 +1,184 @@
+/* PLAY WARS · estilos comunes de la plataforma (barra, pestañas y vistas).
+   Solo afectan a la página principal: cada juego se carga en su propio iframe
+   y tiene sus propios estilos, así que no hay conflictos entre ellos.
+   Todas las clases llevan el prefijo «pw-». */
+
+:root {
+  --pw-fondo: #101028;
+  --pw-fondo-oscuro: #0b0a18;
+  --pw-panel: #19151f;
+  --pw-panel-claro: #291b24;
+  --pw-texto: #fff4d8;
+  --pw-texto-suave: #d8c9a8;
+  --pw-oro: #ffd679;
+  --pw-oro-oscuro: #efc579;
+  --pw-cobre: #cc8952;
+  --pw-cobre-oscuro: #865338;
+  --pw-borde: #231921;
+  --pw-rojo: #fa535e;
+  --pw-azul: #58aaff;
+  --pw-verde: #54d993;
+  --pw-alto-barra: 56px;
+  --pw-letra: 'Courier New', Courier, monospace;
+  --pw-letra-titulo: Georgia, 'Times New Roman', serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--pw-fondo-oscuro);
+  color: var(--pw-texto);
+  font: bold 17px/1.4 var(--pw-letra);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+canvas, .pw-pixel { image-rendering: pixelated; image-rendering: crisp-edges; }
+
+a { color: var(--pw-oro); }
+
+:focus-visible { outline: 2px solid var(--pw-oro); outline-offset: 2px; }
+
+.pw-solo-lector {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* ---------- Barra superior ---------- */
+
+.pw-barra {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--pw-alto-barra);
+  padding: 0 10px;
+  padding-left: max(10px, env(safe-area-inset-left));
+  padding-right: max(10px, env(safe-area-inset-right));
+  background: linear-gradient(#291b24, #19151f);
+  border-bottom: 2px solid var(--pw-cobre-oscuro);
+  box-shadow: 0 2px 0 #100b13, 0 4px 12px #000a;
+  position: relative;
+  z-index: 10;
+}
+
+.pw-marca { display: flex; align-items: center; flex: none; text-decoration: none; }
+.pw-marca canvas { width: 106px; height: 18px; filter: drop-shadow(0 0 4px #030816); }
+
+.pw-pestanas {
+  display: flex;
+  gap: 6px;
+  flex: 1;
+  justify-content: flex-end;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.pw-pestanas::-webkit-scrollbar { display: none; }
+
+.pw-pestana {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex: none;
+  min-height: 42px;
+  min-width: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--pw-cobre);
+  border-radius: 5px;
+  background: linear-gradient(#493036, #231921);
+  box-shadow: inset 0 2px #ffffff22, inset 0 -3px #0004, 0 2px #09091e;
+  color: #ffe1a0;
+  font-size: 15px;
+  text-decoration: none;
+  text-shadow: 1px 2px #130e14;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.pw-pestana:active { transform: translateY(2px); }
+.pw-pestana img { width: 22px; height: 22px; flex: none; }
+.pw-pestana[aria-current="page"] {
+  outline: 2px solid var(--pw-oro);
+  outline-offset: 1px;
+  filter: brightness(1.2);
+}
+.pw-pestana-corto { display: none; }
+
+/* ---------- Vistas (inicio y juegos) ---------- */
+
+.pw-vistas {
+  flex: 1;
+  position: relative;
+  min-height: 0;
+  /* El tablero de Play Wars, muy oscurecido, como fondo común */
+  background:
+    radial-gradient(ellipse at 50% 35%, #0b0a18aa, #0b0a18f2 75%),
+    url('../games/playwars/assets/tablero.jpg') center / cover no-repeat,
+    var(--pw-fondo-oscuro);
+}
+
+.pw-vista {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+  pointer-events: none;
+}
+/* Las vistas inactivas se ocultan sin desmontarse: así el juego conserva su estado */
+.pw-vista.es-activa { visibility: visible; pointer-events: auto; }
+
+.pw-marco { border: 0; display: block; background: var(--pw-fondo); }
+
+
+/* ---------- Botón común ---------- */
+
+.pw-boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 20px;
+  border: 1px solid var(--pw-cobre);
+  border-radius: 5px;
+  background: linear-gradient(#493036, #231921);
+  box-shadow: inset 0 2px #ffffff22, inset 0 -4px #0004, 0 2px #09091e;
+  color: #ffe1a0;
+  font: inherit;
+  font-size: 18px;
+  text-decoration: none;
+  text-shadow: 1px 2px #130e14;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.pw-boton:active { transform: translateY(2px); }
+
+/* ---------- Móvil ---------- */
+
+@media (max-width: 720px) {
+  .pw-pestana-largo { display: none; }
+  .pw-pestana-corto { display: inline; }
+}
+
+@media (max-width: 420px) {
+  :root { --pw-alto-barra: 52px; }
+  .pw-barra { gap: 6px; padding: 0 6px; }
+  /* En pantallas estrechas la pestaña Inicio hace de logotipo */
+  .pw-marca { display: none; }
+  .pw-pestanas { gap: 4px; justify-content: space-between; }
+  .pw-pestana { flex: 1; padding: 0 6px; gap: 5px; font-size: 14px; }
+  .pw-pestana img { width: 18px; height: 18px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}

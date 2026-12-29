@@ -1,0 +1,82 @@
+[
+  {
+    "id": "LUG01",
+    "lugar": "Bosque Prohibido",
+    "actividad": "Mira dos fichas del bosque"
+  },
+  {
+    "id": "LUG02",
+    "lugar": "Claro del bosque",
+    "actividad": "Recupera 1 de magia y mira una ficha local"
+  },
+  {
+    "id": "LUG03",
+    "lugar": "Lago Negro",
+    "actividad": "Con 4+ mira dos fichas cualesquiera, en otro caso mira una"
+  },
+  {
+    "id": "LUG04",
+    "lugar": "Embarcadero",
+    "actividad": "Viaja al centro del lago transitable"
+  },
+  {
+    "id": "LUG05",
+    "lugar": "Invernaderos",
+    "actividad": "Recupera 1 corazón y 1 magia"
+  },
+  {
+    "id": "LUG06",
+    "lugar": "Terrenos",
+    "actividad": "Mira una ficha de cualquier zona exterior"
+  },
+  {
+    "id": "LUG07",
+    "lugar": "Patio exterior",
+    "actividad": "Viaja al embarcadero"
+  },
+  {
+    "id": "LUG08",
+    "lugar": "Lechucería",
+    "actividad": "Envía un objeto a cualquier aliado"
+  },
+  {
+    "id": "LUG09",
+    "lugar": "Biblioteca",
+    "actividad": "Mira dos fichas cualesquiera"
+  },
+  {
+    "id": "LUG10",
+    "lugar": "Gran Comedor",
+    "actividad": "Recupera 1 corazón y 1 magia cada estudiante presente"
+  },
+  {
+    "id": "LUG11",
+    "lugar": "Enfermería",
+    "actividad": "Recupera toda tu vida"
+  },
+  {
+    "id": "LUG12",
+    "lugar": "Encantamientos",
+    "actividad": "Mira las tres primeras cartas mágicas y pon una arriba y las demás al fondo"
+  },
+  {
+    "id": "LUG13",
+    "lugar": "Mazmorras",
+    "actividad": "Roba una criatura y colócala en esta sala"
+  },
+  {
+    "id": "LUG14",
+    "lugar": "Sala de los Menesteres",
+    "actividad": "Recupera un consumible del descarte si existe"
+  },
+  {
+    "id": "LUG15",
+    "lugar": "Torre de Astronomía",
+    "actividad": "Mira los dos próximos acontecimientos sin reordenar"
+  },
+  {
+    "id": "LUG16",
+    "lugar": "Galería de retratos",
+    "actividad": "Viaja a la biblioteca"
+  }
+]

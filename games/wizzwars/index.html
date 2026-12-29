@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#140f24">
+<title>WizzWars · PLAY WARS</title>
+<link rel="icon" href="assets/icono.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ============ Portada ============ -->
+<section class="pantalla" id="pantalla-portada">
+  <div class="portada">
+    <img class="portada-imagen" src="assets/portada.svg" alt="" width="160" height="160">
+    <h1 class="titulo">Wizz<span>Wars</span></h1>
+    <p class="subtitulo">Aventura cooperativa en el castillo de magia · 1 a 6 estudiantes</p>
+    <div class="portada-botones">
+      <button type="button" class="boton principal grande" id="btn-continuar" hidden>▶ Continuar partida</button>
+      <button type="button" class="boton grande" id="btn-nueva">✨ Nueva partida</button>
+      <button type="button" class="boton" id="btn-cargar">📂 Cargar partida</button>
+      <button type="button" class="boton" id="btn-reglas">📖 Cómo se juega</button>
+    </div>
+    <p class="aviso-carga" id="aviso-carga" role="alert"></p>
+  </div>
+</section>
+
+<!-- ============ Preparación ============ -->
+<section class="pantalla" id="pantalla-preparacion" hidden>
+  <div class="preparacion">
+    <h2>Nueva partida</h2>
+    <p class="nota">La aventura se elige al azar al empezar. Cada estudiante empieza con Expelliarmus y Protego.</p>
+    <div class="contador">
+      <span>Estudiantes</span>
+      <button type="button" class="boton redondo" id="menos-jugadores" aria-label="Quitar estudiante">−</button>
+      <b id="num-jugadores">2</b>
+      <button type="button" class="boton redondo" id="mas-jugadores" aria-label="Añadir estudiante">+</button>
+    </div>
+    <ol class="lista-jugadores" id="lista-jugadores"></ol>
+    <details class="modo-prueba" id="modo-prueba">
+      <summary>🧪 Modo de prueba</summary>
+      <p class="nota">Permite fijar la semilla y la aventura, revelar secretos, deshacer y forzar dados o cartas.</p>
+      <label class="campo">Semilla <input type="text" id="semilla" maxlength="24" autocomplete="off"></label>
+      <label class="campo">Aventura <select id="aventura"></select></label>
+      <label class="campo">Posición del dragón <select id="posicion-dragon"></select></label>
+    </details>
+    <div class="fila-botones">
+      <button type="button" class="boton" id="btn-volver">← Volver</button>
+      <button type="button" class="boton principal grande" id="btn-empezar">Empezar ✨</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Juego ============ -->
+<section class="pantalla" id="pantalla-juego" hidden>
+  <header class="cabecera-juego">
+    <button type="button" class="boton icono" id="btn-menu" aria-label="Menú">☰</button>
+    <button type="button" class="mision" id="btn-mision" aria-label="Ver la misión">
+      <b id="mision-nombre"></b>
+      <small id="mision-objetivo"></small>
+    </button>
+    <span class="reloj" id="reloj"></span>
+    <button type="button" class="boton icono" id="btn-prueba" aria-label="Herramientas de prueba" hidden>🧪</button>
+  </header>
+
+  <div class="zona-tablero">
+    <canvas id="lienzo" aria-label="Tablero del castillo"></canvas>
+    <div class="controles-tablero">
+      <button type="button" class="boton icono" id="zoom-mas" aria-label="Acercar">+</button>
+      <button type="button" class="boton icono" id="zoom-menos" aria-label="Alejar">−</button>
+      <button type="button" class="boton icono" id="centrar" aria-label="Centrar en el estudiante">◎</button>
+      <button type="button" class="boton icono" id="ver-todo" aria-label="Ver todo el tablero">⛶</button>
+    </div>
+    <div class="consejo" id="consejo" hidden></div>
+    <div class="apuntando" id="apuntando" hidden>
+      <span id="apuntando-texto"></span>
+      <button type="button" class="boton pequeno" id="cancelar-apuntado">Cancelar</button>
+    </div>
+    <div class="avisos" id="avisos" aria-live="polite"></div>
+  </div>
+
+  <aside class="lateral">
+    <div class="seleccion" id="seleccion" hidden></div>
+    <div class="panel-turno" id="panel-turno"></div>
+    <nav class="pestanas-cajon" role="tablist">
+      <button type="button" class="pestana-cajon" role="tab" data-pestana="mochila">🎒 Mochila</button>
+      <button type="button" class="pestana-cajon" role="tab" data-pestana="secundaria">📜 Secundaria</button>
+      <button type="button" class="pestana-cajon" role="tab" data-pestana="mision">🏰 Misión</button>
+      <button type="button" class="pestana-cajon" role="tab" data-pestana="equipo">👥 Equipo</button>
+      <button type="button" class="pestana-cajon" role="tab" data-pestana="registro">📖 Registro</button>
+    </nav>
+    <div class="cajon" id="cajon" role="tabpanel"></div>
+  </aside>
+</section>
+
+<dialog class="dialogo" id="dialogo">
+  <div id="dialogo-cuerpo"></div>
+</dialog>
+<input type="file" id="archivo" accept=".json,application/json" hidden>
+
+<noscript><p class="aviso-carga">WizzWars necesita JavaScript.</p></noscript>
+<script type="module" src="script.js"></script>
+<script src="../../js/marco-juego.js" data-juego="wizzwars"></script>
+</body>
+</html>

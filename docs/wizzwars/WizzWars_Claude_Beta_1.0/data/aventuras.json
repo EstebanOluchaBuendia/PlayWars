@@ -1,0 +1,30 @@
+[
+  {
+    "id": "AVE01",
+    "nombre": "El despertar del dragón",
+    "preparación": "Barajar el dragón entre las primeras 8 criaturas tras preparar el tablero",
+    "victoria": "Derrotar al dragón",
+    "derrota": "Fin del día 5 sin derrotarlo"
+  },
+  {
+    "id": "AVE02",
+    "nombre": "La llegada de los dementores",
+    "preparación": "Mezclar 3 Patronum en el mazo mágico y preparar N+1 dementores",
+    "victoria": "Eliminar o expulsar toda la oleada",
+    "derrota": "Sin plazo"
+  },
+  {
+    "id": "AVE03",
+    "nombre": "La invasión de las arañas",
+    "preparación": "Preparar 2N+2 arañas de invasión en reserva",
+    "victoria": "Derrotar la última araña de invasión",
+    "derrota": "Una araña de invasión entra en el castillo"
+  },
+  {
+    "id": "AVE04",
+    "nombre": "El castillo maldito",
+    "preparación": "Ocultar tres fragmentos en el mapa",
+    "victoria": "Unir los tres fragmentos en la torre",
+    "derrota": "Sin plazo"
+  }
+]

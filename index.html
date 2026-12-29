@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="PLAY WARS: herramientas y aplicaciones para jugar a nuestros juegos de mesa de creación propia.">
+<meta name="theme-color" content="#291b24">
+<title>PLAY WARS</title>
+<link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/global.css">
+<link rel="stylesheet" href="css/home.css">
+</head>
+<body>
+<header class="pw-barra">
+  <a class="pw-marca" href="#/inicio" aria-label="PLAY WARS · Inicio"><canvas data-logo aria-hidden="true"></canvas></a>
+  <nav class="pw-pestanas" id="pestanas" aria-label="Secciones"></nav>
+</header>
+
+<main class="pw-vistas" id="vistas">
+  <section class="pw-vista pw-inicio" data-ruta="inicio" aria-labelledby="titulo-inicio">
+    <div class="pw-inicio-contenido">
+      <h1 id="titulo-inicio" class="pw-solo-lector">PLAY WARS</h1>
+      <canvas class="pw-logo" data-logo role="img" aria-label="PLAY WARS"></canvas>
+      <p class="pw-lema">Herramientas para nuestras partidas de mesa</p>
+      <div class="pw-ejercitos" aria-hidden="true"><span></span><span></span><span></span></div>
+
+      <p class="pw-presentacion">
+        PLAY WARS reúne en un solo lugar las aplicaciones de apoyo de nuestros juegos de mesa de creación propia.
+        Elige un juego para abrir sus herramientas. Las partidas se guardan solas en este dispositivo,
+        así que puedes cambiar de pestaña o cerrar la página sin perder nada.
+      </p>
+
+      <h2 class="pw-seccion-titulo">Juegos</h2>
+      <ul class="pw-tarjetas" id="tarjetas"></ul>
+
+      <p class="pw-pie">PLAY WARS · juegos de mesa de creación propia</p>
+    </div>
+  </section>
+</main>
+
+<noscript><p style="padding:16px;text-align:center">PLAY WARS necesita JavaScript para funcionar.</p></noscript>
+
+<script src="js/games.js"></script>
+<script src="js/main.js"></script>
+<script src="js/navigation.js"></script>
+</body>
+</html>

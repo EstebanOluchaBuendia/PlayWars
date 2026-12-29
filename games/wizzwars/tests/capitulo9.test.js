@@ -1,0 +1,391 @@
+// Casos del capítulo 9 («Pruebas que debe superar la aplicación»), uno por prueba.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { motor, cat, partida, hacer, con } from './ayuda.js';
+import { sectorDe } from '../src/motor/mapa.js';
+import { robarMagia } from '../src/motor/cartas.js';
+import { robarCriatura } from '../src/motor/combate.js';
+import { resolverExploracion } from '../src/motor/exploracion.js';
+
+const { contexto, procesar } = motor._interno;
+
+// Situación aislada: sin criaturas, acontecimientos ni secundarias que interfieran
+function aislada(opciones = {}) {
+  return con(partida(opciones), s => {
+    s.criaturas = [];
+    s.mazoEventos = [];
+    s.descarteEventos = [];
+    s.efectos = [];
+    s.secundaria = null;
+    s.mazoSecundarias = [];
+  });
+}
+
+// Da al estudiante la primera copia libre de una carta del mazo
+function dar(s, j, tipo, zona) {
+  const i = s.mazoMagia.findIndex(k => s.cartas[k] === tipo);
+  const carta = s.mazoMagia.splice(i, 1)[0];
+  j[zona].push(carta);
+  return carta;
+}
+
+const ponerCriatura = (s, tipo, x, y, extra = {}) => {
+  const k = { id: 'T' + (s.criaturas.length + 1), tipo, x, y, vida: cat.criaturas[tipo].vida, orden: ++s.ordenAparicion, pierde: false, marca: null, reserva: true, ...extra };
+  s.criaturas.push(k);
+  return k;
+};
+
+const avanzar = s => motor._interno.ejecutar(s, () => {}).estado;
+
+test('1 · Seis participantes sin nombre y misma casa: seis posiciones libres junto al Gran Comedor, sin bonificaciones', () => {
+  const s = partida({ n: 6 });
+  const posiciones = new Set(s.jugadores.map(j => j.x + ',' + j.y));
+  assert.equal(posiciones.size, 6);
+  for (const [i, j] of s.jugadores.entries()) {
+    assert.equal(sectorDe(cat, j.x, j.y), cat.config.salidaSinCasas);
+    assert.equal(j.nombre, `Estudiante ${i + 1}`);
+    assert.equal(j.casa, 'roja');
+    assert.equal(j.habilidadCasa, null);
+    assert.equal(j.vidaMax, 5);
+    assert.equal(j.magiaMax, 4);
+    assert.equal(j.hechizos.length, 1);
+    assert.equal(cat.magia[s.cartas[j.hechizos[0]]].nombre, 'Expelliarmus');
+    assert.equal(j.objetos.length + j.ayudas.length + j.mejoras.length, 0);
+  }
+});
+
+test('2 · Dado 4, caminar 3, abrir con magia, explorar y caminar 4: cero pasos, cero interacciones, dos de magia gastados', () => {
+  let s = con(aislada(), s => {
+    const j = s.jugadores[0];
+    j.x = 3; j.y = 21;
+    dar(s, j, 'MAG02', 'hechizos');
+    s.puntos.P36.ficha = Object.keys(s.fichas).find(f => s.fichas[f] === 0);
+    s.prueba.dados = [4];
+  });
+  // El primer turno ya empezó al crear la partida: se pasa al siguiente con el dado forzado
+  s = hacer(s, { tipo: 'finTurno' });
+  s = con(s, s => { s.criaturas = []; s.jugadores[0].x = 3; s.jugadores[0].y = 21; });
+  assert.equal(s.turno.movimiento, 7);
+  assert.equal(s.jugadores[0].magia, 4);
+  s = hacer(s, { tipo: 'mover', x: 6, y: 21 });
+  s = hacer(s, { tipo: 'lanzar', carta: s.jugadores[0].hechizos[1], objetivo: { punto: 'P36' } });
+  s = hacer(s, { tipo: 'explorar', punto: 'P36' });
+  s = hacer(s, { tipo: 'mover', x: 3, y: 20 });
+  assert.equal(s.turno.movimiento, 0);
+  assert.equal(s.turno.interaccion, false);
+  assert.equal(s.jugadores[0].magia, 2);
+});
+
+test('3 · Explorar en diagonal: rechazo sin consumo', () => {
+  const s = con(aislada(), s => { s.jugadores[0].x = 5; s.jugadores[0].y = 21; s.puntos.P36.cerrado = false; });
+  const r = motor.aplicar(s, { tipo: 'explorar', punto: 'P36' });
+  assert.ok(r.error);
+  assert.equal(r.estado, s);
+  assert.equal(s.turno.interaccion, true);
+});
+
+test('4 · Segunda interacción o descanso tras explorar: rechazo sin consumo', () => {
+  let s = con(aislada(), s => { s.jugadores[0].x = 3; s.jugadores[0].y = 18; s.jugadores[0].vida = 3; });
+  s = hacer(s, { tipo: 'explorar', punto: 'P33' });
+  const antes = JSON.stringify(s);
+  const descanso = motor.aplicar(s, { tipo: 'descansar', recurso: 'vida' });
+  assert.match(descanso.error, /interacción/);
+  const otra = motor.aplicar(s, { tipo: 'rastrear', punto: 'P33' });
+  assert.ok(otra.error);
+  assert.equal(JSON.stringify(s), antes);
+});
+
+test('5 · Entregar una poción a un aliado adyacente con cuatro objetos: decide qué conservar, sin duplicados', () => {
+  let s = con(aislada({ n: 2 }), s => {
+    const [a, b] = s.jugadores;
+    a.x = 3; a.y = 20; b.x = 4; b.y = 20;
+    for (const t of ['MAG11', 'MAG11', 'MAG14', 'MAG16']) dar(s, b, t, 'objetos');
+    dar(s, a, 'MAG12', 'objetos');
+  });
+  const pocion = s.jugadores[0].objetos[0];
+  s = hacer(s, { tipo: 'entregar', carta: pocion, a: 'J2' });
+  assert.deepEqual(s.pendiente, { tipo: 'descartar', jugador: 'J2', zona: 'objetos', exceso: 1 });
+  assert.ok(motor.aplicar(s, { tipo: 'finTurno' }).error, 'la decisión bloquea el turno');
+  s = hacer(s, { tipo: 'descartar', cartas: [s.jugadores[1].objetos[0]] });
+  assert.equal(s.pendiente, null);
+  assert.equal(s.jugadores[1].objetos.length, 4);
+  assert.ok(s.jugadores[1].objetos.includes(pocion));
+  assert.deepEqual(motor.validar(s), []);
+});
+
+test('6 · Segundo Alohomora: se pierde sin mejora, canje ni robo extra', () => {
+  let s = aislada();
+  s = hacer(s, { tipo: 'prueba', op: 'carta', jugador: 'J1', tipoCarta: 'MAG02' });
+  const antes = structuredClone(s);
+  s = hacer(s, { tipo: 'prueba', op: 'carta', jugador: 'J1', tipoCarta: 'MAG02' });
+  const j = s.jugadores[0];
+  assert.equal(j.hechizos.filter(k => s.cartas[k] === 'MAG02').length, 1);
+  assert.equal(s.perdidas.length, 1);
+  assert.equal(s.cartas[s.perdidas[0]], 'MAG02');
+  assert.equal(s.estadisticas.robosIntentados, antes.estadisticas.robosIntentados);
+  assert.deepEqual([j.objetos, j.ayudas, j.mejoras, j.magia, j.vida], [antes.jugadores[0].objetos, antes.jugadores[0].ayudas, antes.jugadores[0].mejoras, antes.jugadores[0].magia, antes.jugadores[0].vida]);
+});
+
+test('7 · Cuatro magias en cuatro impactos básicos: cuatro daños sin dado contra un blanco sin defensa', () => {
+  let s = con(aislada(), s => {
+    s.jugadores[0].x = 12; s.jugadores[0].y = 19;
+    ponerCriatura(s, 'CRI07', 12, 21);
+  });
+  const tiradas = s.estadisticas.tiradas;
+  const expelliarmus = s.jugadores[0].hechizos[0];
+  for (let i = 0; i < 4; i++) s = hacer(s, { tipo: 'lanzar', carta: expelliarmus, objetivo: { criatura: 'T1' } });
+  assert.equal(s.criaturas[0].vida, 2);
+  assert.equal(s.jugadores[0].magia, 0);
+  assert.equal(s.estadisticas.tiradas, tiradas);
+  assert.ok(motor.aplicar(s, { tipo: 'lanzar', carta: expelliarmus, objetivo: { criatura: 'T1' } }).error, 'sin magia no hay quinto');
+});
+
+test('8 · La armadura reduce a cero: no baja su vida y se devuelve la magia', () => {
+  let s = con(aislada(), s => {
+    s.jugadores[0].x = 12; s.jugadores[0].y = 19;
+    ponerCriatura(s, 'CRI04', 12, 21);
+    s.prueba.dados = [5];
+  });
+  s = hacer(s, { tipo: 'lanzar', carta: s.jugadores[0].hechizos[0], objetivo: { criatura: 'T1' } });
+  assert.equal(s.criaturas[0].vida, 4);
+  assert.equal(s.jugadores[0].magia, 4);
+});
+
+// Situación de reacción: J2 conoce Protego y una rata a su lado ataca en la fase de criaturas
+function situacionReaccion() {
+  let s = con(aislada({ n: 2 }), s => {
+    const [a, b] = s.jugadores;
+    a.x = 28; a.y = 28; b.x = 4; b.y = 12;
+    dar(s, b, 'MAG04', 'hechizos');
+    ponerCriatura(s, 'CRI01', 4, 13);
+  });
+  s = hacer(s, { tipo: 'finTurno' });
+  s = hacer(s, { tipo: 'finTurno' });
+  return s;
+}
+
+test('9 · Alumno fuera de turno con Protego: puede responder antes de recibir daño', () => {
+  let s = situacionReaccion();
+  assert.equal(s.pendiente.tipo, 'reaccion');
+  assert.equal(s.pendiente.jugador, 'J2');
+  assert.equal(s.jugadores[1].vida, 5, 'aún no ha recibido daño');
+  s = hacer(s, { tipo: 'reaccionar', usar: true });
+  assert.equal(s.jugadores[1].vida, 5, 'Protego evita el daño');
+  assert.ok(s.jugadores[1].magia < 4);
+});
+
+test('10 · Caída durante la tarde: se saltan noche y medianoche y vuelve al amanecer', () => {
+  let s = hacer(aislada(), { tipo: 'finTurno' }); // mañana → tarde
+  assert.equal(s.fase, 1);
+  s = con(s, s => {
+    const j = s.jugadores[0];
+    j.vida = 1; j.x = 4; j.y = 12;
+    ponerCriatura(s, 'CRI01', 4, 13);
+  });
+  s = hacer(s, { tipo: 'finTurno' });
+  const j = s.jugadores[0];
+  assert.equal(s.dia, 2);
+  assert.equal(s.fase, 0);
+  assert.equal(j.activo, true);
+  assert.equal(j.vida, j.vidaMax);
+  assert.equal(sectorDe(cat, j.x, j.y), cat.config.enfermeria);
+  const turnosNocturnos = s.registro.filter(r => r.dia === 1 && r.fase >= 2 && r.texto.startsWith('▶️'));
+  assert.equal(turnosNocturnos.length, 0);
+});
+
+test('11 · Todos caen: las criaturas siguen actuando y el reloj no se bloquea', () => {
+  let s = con(aislada({ n: 2 }), s => {
+    for (const j of s.jugadores) Object.assign(j, { activo: false, vida: 0, x: null, y: null });
+    ponerCriatura(s, 'CRI07', 20, 4, { pierde: true });
+    s.turno = null;
+    s.subfase = 'entreTurnos';
+    s.cola = [{ t: 'criaturas' }, { t: 'finRonda' }];
+  });
+  s = avanzar(s);
+  assert.equal(s.dia, 2);
+  assert.equal(s.fase, 0);
+  assert.equal(s.criaturas[0].pierde, false, 'la criatura se activó');
+  assert.equal(s.registro.filter(r => r.texto.includes('Actúan las criaturas')).length >= 1, true);
+  assert.ok(s.jugadores.every(j => j.activo));
+  assert.equal(s.turno.jugador, 'J1');
+});
+
+test('12 · 64 búsquedas sin recompensas, eventos ni reciclado: 64 intentos de robo y ningún punto repuesto', () => {
+  const s = aislada();
+  const c = contexto(structuredClone(s));
+  const j = c.s.jugadores[0];
+  const intentos = c.s.estadisticas.robosIntentados;
+  for (const p of cat.mapa.puntos) {
+    c.s.puntos[p.id].cerrado = false;
+    resolverExploracion(c, j, p.id, 'prueba');
+  }
+  assert.equal(c.s.estadisticas.robosIntentados - intentos, 64);
+  assert.equal(c.s.estadisticas.robosOmitidos, 0);
+  assert.equal(c.s.estadisticas.repuestas, 0);
+  assert.ok(cat.mapa.puntos.every(p => c.s.puntos[p.id].ficha === null));
+});
+
+test('13 · Mazo y descarte vacíos: se registra el robo omitido sin bloquear', () => {
+  const s = con(aislada(), s => { s.mazoMagia = []; s.descarteMagia = []; });
+  const c = contexto(s);
+  robarMagia(c, s.jugadores[0], 2);
+  procesar(c);
+  assert.equal(s.estadisticas.robosOmitidos, 2);
+  assert.equal(s.pendiente, null);
+  assert.ok(s.registro.some(r => r.texto.includes('robo omitido')));
+});
+
+test('14 · Misma semilla y acciones tras guardar: misma tirada, carta y estado', () => {
+  const s = partida({ n: 2 });
+  const guardado = JSON.parse(JSON.stringify(s));
+  let a = s, b = guardado;
+  for (let i = 0; i < 12; i++) {
+    for (const lado of [0, 1]) {
+      let x = lado ? b : a;
+      while (x.pendiente) {
+        const p = x.pendiente;
+        const acc = p.tipo === 'reaccion' ? { tipo: 'reaccionar', usar: false }
+          : p.tipo === 'secundaria' ? { tipo: 'cambiarSecundaria', cambiar: false }
+          : p.tipo === 'mirar' ? { tipo: 'elegirFichas', puntos: p.candidatos.slice(0, p.n) }
+          : p.tipo === 'carta' ? { tipo: 'elegirCarta', carta: p.opciones[0] }
+          : { tipo: 'descartar', cartas: x.jugadores.find(j => j.id === p.jugador)[p.zona].slice(0, p.exceso) };
+        x = hacer(x, acc);
+      }
+      if (!x.resultado) x = hacer(x, { tipo: 'finTurno' });
+      if (lado) b = x; else a = x;
+    }
+  }
+  assert.deepEqual(a, b);
+  assert.equal(a.mazoMagia[0], b.mazoMagia[0]);
+  assert.deepEqual(a.rng, b.rng);
+});
+
+test('15 · Dragón en posición 8: siete robos ordinarios y aparición en el octavo', () => {
+  const s = partida({ aventura: 'AVE01', posicionDragon: 8 });
+  const c = contexto(structuredClone(s));
+  for (let i = 1; i <= 7; i++) {
+    const k = robarCriatura(c, { x: 4, y: 4, sector: 1 });
+    assert.notEqual(k && k.tipo, 'CRI10', `robo ${i}`);
+  }
+  const dragon = robarCriatura(c, { x: 4, y: 4, sector: 1 });
+  assert.equal(dragon.tipo, 'CRI10');
+  assert.equal(c.s.mision.aparecido, true);
+});
+
+test('16 · Dragón vivo tras la última activación del día 5: derrota', () => {
+  let s = con(partida({ aventura: 'AVE01' }), s => { s.dia = 5; s.fase = 3; });
+  s = hacer(s, { tipo: 'finTurno' });
+  assert.equal(s.resultado.victoria, false);
+  assert.match(s.resultado.motivo, /dragón/);
+});
+
+test('17 · Dementores antes de su despliegue: no hay victoria anticipada', () => {
+  let s = aislada({ aventura: 'AVE02' });
+  while (!(s.dia === 5 && s.fase === 2)) {
+    assert.equal(s.resultado, null);
+    while (s.pendiente) s = hacer(s, s.pendiente.tipo === 'secundaria' ? { tipo: 'cambiarSecundaria', cambiar: false } : { tipo: 'reaccionar', usar: false });
+    s = hacer(con(s, x => { x.criaturas = x.criaturas.filter(k => k.marca); }), { tipo: 'finTurno' });
+  }
+  assert.equal(s.resultado, null);
+  assert.equal(s.mision.desplegada, true);
+  assert.equal(s.criaturas.filter(k => k.marca === 'oleada').length, 2);
+});
+
+test('18 · Último dementor derrotado sin Patronum: victoria igual que con expulsión', () => {
+  let s = con(aislada({ aventura: 'AVE02' }), s => {
+    s.mision.desplegada = true;
+    s.jugadores[0].x = 20; s.jugadores[0].y = 3;
+    ponerCriatura(s, 'CRI11', 20, 5, { marca: 'oleada', vida: 1 });
+  });
+  s = hacer(s, { tipo: 'lanzar', carta: s.jugadores[0].hechizos[0], objetivo: { criatura: 'T1' } });
+  assert.equal(s.resultado.victoria, true);
+});
+
+test('19 · Una araña común atraviesa la entrada: la partida continúa', () => {
+  let s = con(aislada({ aventura: 'AVE03' }), s => {
+    s.jugadores[0].x = 4; s.jugadores[0].y = 20;
+    ponerCriatura(s, 'CRI02', 4, 15);
+  });
+  s = hacer(s, { tipo: 'finTurno' });
+  assert.equal(s.resultado, null);
+  assert.ok(s.criaturas[0].y >= 17, 'la araña está dentro del castillo');
+});
+
+test('20 · Una araña marcada pisa y = 17: derrota inmediata aunque no haya estudiantes activos', () => {
+  let s = con(aislada({ aventura: 'AVE03' }), s => {
+    s.mision.desplegada = true;
+    for (const j of s.jugadores) Object.assign(j, { activo: false, vida: 0, x: null, y: null });
+    ponerCriatura(s, 'CRI02', 4, 15, { marca: 'invasion' });
+    s.turno = null;
+    s.subfase = 'entreTurnos';
+    s.cola = [{ t: 'criaturas' }, { t: 'finRonda' }];
+  });
+  s = avanzar(s);
+  assert.equal(s.resultado.victoria, false);
+  assert.match(s.resultado.motivo, /castillo/);
+  assert.equal(s.dia, 1);
+});
+
+test('21 · Tres fragmentos y activación en la torre: victoria sin depender de ninguna carta', () => {
+  let s = con(aislada({ aventura: 'AVE04' }), s => {
+    s.mision.fragmentos = 3;
+    s.jugadores[0].x = 20; s.jugadores[0].y = 28;
+  });
+  s = hacer(s, { tipo: 'restaurar' });
+  assert.equal(s.resultado.victoria, true);
+});
+
+test('22 · Cambiar una secundaria al amanecer: no reaparece y no permite un segundo cambio', () => {
+  let s = con(partida(), s => { s.dia = 1; s.fase = 3; s.criaturas = []; });
+  s = hacer(s, { tipo: 'finTurno' });
+  assert.equal(s.pendiente.tipo, 'secundaria');
+  const vieja = s.secundaria.id;
+  s = hacer(s, { tipo: 'cambiarSecundaria', cambiar: true });
+  assert.notEqual(s.secundaria.id, vieja);
+  assert.ok(s.secundariasDescartadas.includes(vieja));
+  assert.ok(!s.mazoSecundarias.includes(vieja));
+  assert.ok(motor.aplicar(s, { tipo: 'cambiarSecundaria', cambiar: true }).error);
+});
+
+test('23 · Misma secuencia de acontecimientos con distintas aventuras: mismas reglas', () => {
+  const base = partida({ n: 3, aventura: 'AVE01' });
+  const otraMision = partida({ n: 3, aventura: 'AVE04' }).mision;
+  const sinMision = s => {
+    const x = structuredClone(s);
+    delete x.mision;
+    x.registro = x.registro.filter(r => r.tipo !== 'mision');
+    for (const p of Object.values(x.puntos)) delete p.conocida;
+    return x;
+  };
+  for (const e of cat.listaEventos) {
+    const a = hacer(base, { tipo: 'prueba', op: 'evento', evento: e.id });
+    const b = hacer(con(base, s => { s.mision = structuredClone(otraMision); }), { tipo: 'prueba', op: 'evento', evento: e.id });
+    assert.deepEqual(sinMision(a), sinMision(b), e.id);
+  }
+});
+
+test('24 · Cierre nocturno sobre la única ruta: se rechaza y se conserva el acceso', () => {
+  const s = con(aislada({ aventura: 'AVE04' }), s => {
+    s.fase = 2;
+    cat.mapa.pasos.forEach((p, i) => {
+      if (p.tipo === 'abierta' && p.y > 16 && !(p.x === 24 && p.y === 28)) s.pasos[i].maldito = true;
+    });
+  });
+  const c = contexto(s);
+  c.mision.hito(c);
+  const unica = cat.mapa.pasos.findIndex(p => p.x === 24 && p.y === 28);
+  assert.equal(s.pasos[unica].maldito, false);
+  assert.ok(s.registro.some(r => r.texto.includes('no encuentra')));
+});
+
+test('25 · Restaurar durante una reacción: no se repite el ataque ni se ofrecen dos cobros', () => {
+  const s = situacionReaccion();
+  const restaurada = JSON.parse(JSON.stringify(s));
+  assert.deepEqual(motor.validar(restaurada), []);
+  const ataquesAntes = restaurada.registro.filter(r => r.texto.includes('ataca a')).length;
+  const r = hacer(restaurada, { tipo: 'reaccionar', usar: false });
+  assert.equal(r.jugadores[1].vida, 4, 'un solo daño de la rata');
+  assert.equal(r.registro.filter(x => x.texto.includes('ataca a')).length, ataquesAntes);
+  assert.notEqual(r.pendiente && r.pendiente.tipo, 'reaccion');
+  assert.ok(motor.aplicar(r, { tipo: 'reaccionar', usar: true }).error);
+});

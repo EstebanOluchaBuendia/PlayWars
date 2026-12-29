@@ -1,0 +1,859 @@
+// Interfaz de WizzWars: pantallas, tablero, paneles, decisiones y guardado.
+// Toda regla vive en el motor; aquí solo se muestran estados y se envían acciones.
+
+import { crearCatalogo, cargarDatos } from '../motor/catalogo.js';
+import { crearMotor } from '../motor/motor.js';
+import * as guardado from '../persistencia.js';
+import { SECUNDARIAS } from '../motor/efectos/secundarias.js';
+import { crearTablero } from './tablero.js';
+import { el, preguntar, confirmar, elegirVarios, elegirUno, avisar } from './dialogos.js';
+import { infoCelda, objetivosCarta, modoCarta, jugadorTurno, textoCarta, describirPunto, nombreLugar, ICONO_FASE } from './acciones-ui.js';
+
+const $ = id => document.getElementById(id);
+
+export async function iniciar() {
+  let datos;
+  try {
+    datos = await cargarDatos('data/');
+  } catch (e) {
+    $('aviso-carga').textContent = 'No se pudieron cargar los datos del juego. Ábrelo desde GitHub Pages o desde un servidor local (por ejemplo: python -m http.server).';
+    return;
+  }
+  const cat = crearCatalogo(datos);
+  const motor = crearMotor(cat);
+  const ui = { cat, motor };
+  const casas = Object.fromEntries(cat.config.casas.map(c => [c.id, c]));
+  const colorCasa = id => (casas[id] || cat.config.casas[0]).color;
+
+  // ---------- Estado de la interfaz ----------
+  let estado = null;
+  let historial = [];          // para deshacer en modo de prueba
+  let seleccion = null;        // { x, y, info }
+  let apuntando = null;        // { titulo, validos: [{x, y, accion}] }
+  let modoPrueba = null;       // { op, ... } a la espera de un toque en el tablero
+  let revelar = false;
+  let pestana = 'mochila';
+  let turnoMostrado = null;
+  let decidiendo = false;
+  let tablero = null;
+
+  // ---------- Pantallas ----------
+  function mostrarPantalla(nombre) {
+    for (const p of document.querySelectorAll('.pantalla')) p.hidden = p.id !== 'pantalla-' + nombre;
+  }
+
+  function irPortada() {
+    mostrarPantalla('portada');
+    const auto = guardado.leerAuto(motor);
+    const continuar = $('btn-continuar');
+    continuar.hidden = !auto || !!auto.estado.resultado;
+    continuar.onclick = () => cargarEstado(auto.estado);
+  }
+
+  $('btn-nueva').onclick = () => irPreparacion();
+  $('btn-cargar').onclick = () => dialogoCargar();
+  $('btn-reglas').onclick = () => dialogoReglas();
+
+  // ---------- Preparación ----------
+  const prep = { jugadores: [{ nombre: '', casa: 'roja' }, { nombre: '', casa: 'azul' }] };
+
+  function irPreparacion() {
+    mostrarPantalla('preparacion');
+    $('semilla').value = Math.random().toString(36).slice(2, 8);
+    const sel = $('aventura');
+    sel.replaceChildren(el('option', { value: '', texto: 'Al azar' }), ...cat.listaAventuras.map(a => el('option', { value: a.id, texto: a.nombre })));
+    const dragon = $('posicion-dragon');
+    dragon.replaceChildren(el('option', { value: '', texto: 'Al azar' }), ...Array.from({ length: cat.config.posicionesDragon }, (_, i) => el('option', { value: i + 1, texto: String(i + 1) })));
+    pintarJugadoresPrep();
+  }
+
+  function pintarJugadoresPrep() {
+    $('num-jugadores').textContent = prep.jugadores.length;
+    $('menos-jugadores').disabled = prep.jugadores.length <= cat.config.jugadores[0];
+    $('mas-jugadores').disabled = prep.jugadores.length >= cat.config.jugadores[1];
+    $('lista-jugadores').replaceChildren(...prep.jugadores.map((j, i) => {
+      const nombre = el('input', { type: 'text', maxlength: 20, placeholder: `Estudiante ${i + 1}`, value: j.nombre, 'aria-label': `Nombre del estudiante ${i + 1}` });
+      nombre.addEventListener('input', () => { j.nombre = nombre.value; });
+      const botones = cat.config.casas.map(c => {
+        const b = el('button', { type: 'button', clase: 'casa' + (j.casa === c.id ? ' elegida' : ''), 'aria-pressed': String(j.casa === c.id), 'aria-label': c.nombre, title: c.nombre, estilo: { '--c': c.color } });
+        b.addEventListener('click', () => { j.casa = c.id; pintarJugadoresPrep(); });
+        return b;
+      });
+      return el('li', { clase: 'fila-jugador' }, el('span', { clase: 'numero', texto: i + 1 }), nombre, el('div', { clase: 'casas', role: 'group', 'aria-label': 'Casa' }, botones));
+    }));
+  }
+
+  $('menos-jugadores').onclick = () => { if (prep.jugadores.length > 1) prep.jugadores.pop(); pintarJugadoresPrep(); };
+  $('mas-jugadores').onclick = () => {
+    if (prep.jugadores.length < cat.config.jugadores[1]) prep.jugadores.push({ nombre: '', casa: cat.config.casas[prep.jugadores.length % cat.config.casas.length].id });
+    pintarJugadoresPrep();
+  };
+  $('btn-volver').onclick = () => irPortada();
+  $('btn-empezar').onclick = async () => {
+    const prueba = $('modo-prueba').open;
+    const opciones = {
+      jugadores: prep.jugadores.map(j => ({ nombre: j.nombre.trim(), casa: j.casa })),
+      semilla: prueba ? ($('semilla').value.trim() || 'wizzwars') : Math.random().toString(36).slice(2, 10),
+      prueba
+    };
+    if (prueba && $('aventura').value) opciones.aventura = $('aventura').value;
+    if (prueba && $('posicion-dragon').value) opciones.posicionDragon = Number($('posicion-dragon').value);
+    const actual = guardado.leerAuto(motor);
+    if (actual && !actual.estado.resultado && !(await confirmar('Nueva partida', 'Hay una partida a medias guardada en este dispositivo. Si empiezas otra, se sustituirá (las ranuras de guardado no se tocan).', 'Empezar'))) return;
+    const { estado: nuevo } = motor.nuevaPartida(opciones);
+    historial = [];
+    turnoMostrado = null;
+    estado = nuevo;
+    guardado.guardarAuto(estado);
+    entrarJuego();
+    await introMision();
+    despues();
+  };
+
+  function introMision() {
+    const a = cat.aventuras[estado.mision.id];
+    const sec = estado.secundaria && cat.secundarias[estado.secundaria.id];
+    return preguntar({
+      titulo: a.nombre,
+      clase: 'dialogo-mision',
+      cuerpo: [
+        el('p', { clase: 'lema', texto: a.lema }),
+        el('blockquote', { texto: `«${a.historia}»` }),
+        el('p', {}, el('b', { texto: '🏆 Victoria: ' }), a.victoria),
+        el('p', {}, el('b', { texto: '💀 Derrota: ' }), a.derrota),
+        el('p', {}, el('b', { texto: '📋 Preparación: ' }), a['preparación']),
+        sec ? el('p', {}, el('b', { texto: '📜 Secundaria: ' }), `${sec.nombre} — ${sec.objetivo} (premio: ${sec.premio})`) : null
+      ],
+      botones: [{ texto: '¡A jugar!', valor: true, clase: 'principal' }]
+    });
+  }
+
+  // ---------- Juego ----------
+  function entrarJuego() {
+    mostrarPantalla('juego');
+    if (!tablero) {
+      tablero = crearTablero($('lienzo'), { cat, consultas: motor.consultas, colorCasa, alTocar: tocar });
+    }
+    seleccion = null;
+    apuntando = null;
+    render();
+    requestAnimationFrame(() => centrarEnTurno());
+  }
+
+  function centrarEnTurno() {
+    const j = jugadorTurno(estado) || estado.jugadores.find(x => x.activo);
+    if (j && tablero) tablero.centrarEn(j.x, j.y, 30);
+  }
+
+  function cargarEstado(s) {
+    estado = s;
+    historial = [];
+    turnoMostrado = s.turno ? s.ronda + '-' + s.turno.jugador : null;
+    guardado.guardarAuto(estado);
+    entrarJuego();
+    despues();
+  }
+
+  // Envía una acción al motor. Devuelve true si se aplicó.
+  function aplicar(accion) {
+    const r = motor.aplicar(estado, accion);
+    if (r.error) {
+      avisar(r.error, 'error');
+      return false;
+    }
+    if (estado.prueba) {
+      historial.push(estado);
+      if (historial.length > 60) historial.shift();
+    }
+    const anterior = estado;
+    estado = r.estado;
+    seleccion = null;
+    apuntando = null;
+    if (!guardado.guardarAuto(estado)) avisar('No se pudo guardar en este navegador: la partida solo dura mientras la página esté abierta', 'error');
+    mostrarNovedades(anterior);
+    tablero.animarCriaturas(anterior, r.hechos);
+    render();
+    despues();
+    return true;
+  }
+
+  const TIPOS_AVISO = new Set(['combate', 'criatura', 'evento', 'secundaria', 'mision', 'aviso', 'exploracion', 'magia', 'fase', 'victoria', 'derrota']);
+  function mostrarNovedades(anterior) {
+    const nuevas = estado.registro.slice(anterior.registro.length).filter(r => TIPOS_AVISO.has(r.tipo) || /^(📜|🎒|🤝|✨ .* recibe|👁️|🌟)/u.test(r.texto));
+    const mostrar = nuevas.slice(-5);
+    if (nuevas.length > 5) avisar(`… y ${nuevas.length - 5} novedades más en el registro`, 'info', 3000);
+    for (const r of mostrar) avisar(r.texto, r.tipo === 'combate' || r.tipo === 'derrota' ? 'alerta' : r.tipo === 'victoria' ? 'exito' : 'info');
+  }
+
+  // Lo que ocurre tras cada cambio: fin, decisiones, relevo y consejos
+  async function despues() {
+    if (!estado) return;
+    if (estado.resultado) return finPartida();
+    if (estado.pendiente) return decidir();
+    const j = jugadorTurno(estado);
+    if (j) {
+      const clave = estado.ronda + '-' + j.id;
+      if (clave !== turnoMostrado) {
+        turnoMostrado = clave;
+        await relevo(j);
+      }
+      consejos(j);
+    }
+  }
+
+  async function relevo(j) {
+    const t = estado.turno;
+    const extra = t.inicial - t.dado - 3;
+    const tirada = `🎲 ${t.dado} + 3${extra ? (extra > 0 ? ' + ' + extra : ' − ' + -extra) : ''} = ${t.inicial} pasos`;
+    if (estado.jugadores.length > 1) {
+      await preguntar({
+        titulo: `Turno de ${j.nombre}`,
+        clase: 'dialogo-relevo',
+        obligatorio: true,
+        cuerpo: [
+          el('div', { clase: 'relevo-ficha', estilo: { '--c': colorCasa(j.casa) } }, el('span', { clase: 'relevo-chip' }), casas[j.casa] ? casas[j.casa].nombre : ''),
+          el('p', { clase: 'relevo-reloj', texto: `Día ${estado.dia} · ${ICONO_FASE[estado.fase]} ${cat.config.fases[estado.fase]}` }),
+          el('p', { clase: 'relevo-tirada', texto: tirada }),
+          el('p', { texto: `❤️ ${j.vida}/${j.vidaMax} · ✨ ${j.magia}/${j.magiaMax}` })
+        ],
+        botones: [{ texto: '¡Vamos!', valor: true, clase: 'principal' }]
+      });
+    } else {
+      avisar(`${ICONO_FASE[estado.fase]} ${cat.config.fases[estado.fase]} · ${tirada}`, 'info', 3000);
+    }
+    centrarEnTurno();
+  }
+
+  async function decidir() {
+    if (decidiendo) return;
+    decidiendo = true;
+    render();
+    const p = estado.pendiente;
+    const j = p.jugador ? estado.jugadores.find(x => x.id === p.jugador) : null;
+    let accion = null;
+    try {
+      if (p.tipo === 'descartar') {
+        const capacidad = cat.config[p.zona];
+        const cartas = await elegirVarios({
+          titulo: `${j.nombre}: no cabe todo`,
+          explicacion: `Solo caben ${capacidad} ${p.zona === 'objetos' ? 'objetos' : 'ayudas'}. Elige ${p.exceso === 1 ? 'la carta' : p.exceso + ' cartas'} que vas a descartar.`,
+          opciones: j[p.zona].map(k => ({ valor: k, titulo: cat.magia[estado.cartas[k]].nombre, detalle: cat.magia[estado.cartas[k]].efecto })),
+          n: p.exceso,
+          textoBoton: 'Descartar'
+        });
+        accion = { tipo: 'descartar', cartas };
+      } else if (p.tipo === 'reaccion') {
+        const nuevo = !guardado.consejosVistos().has('reaccion');
+        if (nuevo) guardado.marcarConsejo('reaccion');
+        const usar = await preguntar({
+          titulo: `¡${p.fuente} ataca a ${j.nombre}!`,
+          clase: 'dialogo-reaccion',
+          obligatorio: true,
+          cuerpo: [
+            el('p', { texto: `Va a recibir ${p.dano} ${p.dano === 1 ? 'daño' : 'daños'} (tiene ${j.vida} ❤️).` }),
+            el('p', { texto: `Protego cuesta 1 de magia (tiene ${j.magia} ✨) y evita 2 daños.` }),
+            nuevo ? el('p', { clase: 'consejo-texto', texto: '💡 Las reacciones se usan fuera de tu turno, justo antes de recibir el daño.' }) : null
+          ],
+          botones: [{ texto: 'Recibir el golpe', valor: false }, { texto: '🛡️ Protego', valor: true, clase: 'principal' }]
+        });
+        accion = { tipo: 'reaccionar', usar };
+      } else if (p.tipo === 'mirar') {
+        const puntos = await elegirVarios({
+          titulo: `${j.nombre} mira ${p.n} ${p.n === 1 ? 'ficha' : 'fichas'}`,
+          explicacion: `${p.origen}: elige qué ${p.n === 1 ? 'mueble' : 'muebles'} mirar. La ficha se queda en su sitio y todo el equipo conoce su valor.`,
+          opciones: p.candidatos.map(id => ({ valor: id, titulo: describirPunto(cat, id) })),
+          n: Math.min(p.n, p.candidatos.length),
+          textoBoton: 'Mirar'
+        });
+        accion = { tipo: 'elegirFichas', puntos };
+      } else if (p.tipo === 'carta') {
+        const encantamientos = p.motivo === 'encantamientos';
+        const carta = await elegirUno({
+          titulo: encantamientos ? 'Encantamientos' : 'Sala de los Menesteres',
+          explicacion: encantamientos ? 'Estas son las tres próximas cartas mágicas. Elige la que quedará arriba; las demás irán al fondo.' : 'Elige el consumible que recuperas del descarte.',
+          opciones: p.opciones.map(k => ({ valor: k, titulo: `${cat.magia[estado.cartas[k]].nombre} — ${cat.magia[estado.cartas[k]].efecto}` })),
+          cancelable: false
+        });
+        accion = { tipo: 'elegirCarta', carta };
+      } else if (p.tipo === 'secundaria') {
+        const sec = cat.secundarias[estado.secundaria.id];
+        const cambiar = await preguntar({
+          titulo: '🌅 Amanece',
+          obligatorio: true,
+          cuerpo: [
+            el('p', { texto: 'Al amanecer podéis cambiar la secundaria por otra (la descartada no vuelve).' }),
+            el('p', {}, el('b', { texto: sec.nombre + ': ' }), `${sec.objetivo} (premio: ${sec.premio})`)
+          ],
+          botones: [{ texto: 'Mantenerla', valor: false, clase: 'principal' }, { texto: '🔁 Cambiarla', valor: true }]
+        });
+        accion = { tipo: 'cambiarSecundaria', cambiar };
+      }
+    } finally {
+      decidiendo = false;
+    }
+    if (accion && !aplicar(accion)) despues();
+  }
+
+  async function finPartida() {
+    const r = estado.resultado;
+    const derrotadas = estado.registro.filter(x => x.texto.startsWith('💥') || x.texto.includes('expulsa a')).length;
+    const valor = await preguntar({
+      titulo: r.victoria ? '🏆 ¡Victoria!' : '💀 Derrota',
+      clase: r.victoria ? 'dialogo-victoria' : 'dialogo-derrota',
+      cuerpo: [
+        el('p', { clase: 'motivo', texto: r.motivo }),
+        el('ul', { clase: 'estadisticas' },
+          el('li', { texto: `📅 Día ${r.dia} · ${cat.config.fases[r.fase]}` }),
+          el('li', { texto: `🔍 ${estado.estadisticas.exploraciones} exploraciones` }),
+          el('li', { texto: `🃏 ${estado.estadisticas.robosIntentados} robos mágicos (${estado.estadisticas.robosOmitidos} omitidos)` }),
+          el('li', { texto: `💥 ${derrotadas} criaturas derrotadas o expulsadas` }),
+          el('li', { texto: `📜 ${estado.secundariasHechas.length} secundarias completadas` }))
+      ],
+      botones: [{ texto: 'Ver el tablero', valor: 'tablero' }, { texto: 'Exportar registro', valor: 'registro' }, { texto: 'Nueva partida', valor: 'nueva', clase: 'principal' }]
+    });
+    if (valor === 'registro') exportarRegistro();
+    if (valor === 'nueva') irPreparacion();
+  }
+
+  // ---------- Consejos de la primera partida ----------
+  function consejo(id, texto) {
+    if (guardado.consejosVistos().has(id) || !$('consejo').hidden) return;
+    const caja = $('consejo');
+    caja.replaceChildren(el('p', { texto: '💡 ' + texto }), el('button', { type: 'button', clase: 'boton pequeno', texto: 'Entendido', alClick: () => { guardado.marcarConsejo(id); caja.hidden = true; } }));
+    caja.hidden = false;
+  }
+
+  function consejos(j) {
+    consejo('mover', 'Toca una casilla iluminada para ver la ruta y su coste; vuelve a tocarla (o pulsa «Mover aquí») para ir. Puedes repartir tus pasos antes y después de otras acciones.');
+    const junto = cat.mapa.puntos.some(p => estado.puntos[p.id].ficha && Math.abs(p.x - j.x) + Math.abs(p.y - j.y) === 1);
+    if (junto) consejo('explorar', 'Estás al lado de un mueble con ficha (brillo dorado). Tócalo y pulsa «Explorar»: gastas tu interacción y robas tantas cartas mágicas como diga la ficha.');
+  }
+
+  // ---------- Toques en el tablero ----------
+  function tocar(x, y) {
+    if (!estado || decidiendo) return;
+    if (modoPrueba) {
+      const op = modoPrueba;
+      modoPrueba = null;
+      $('apuntando').hidden = true;
+      if (op.op === 'colocar') aplicar({ tipo: 'prueba', op: 'colocar', jugador: op.jugador, x, y });
+      if (op.op === 'criatura') aplicar({ tipo: 'prueba', op: 'criatura', tipoCriatura: op.tipoCriatura, x, y });
+      return;
+    }
+    if (apuntando) {
+      const c = apuntando.validos.find(v => v.x === x && v.y === y);
+      if (c) aplicar(c.accion);
+      else cancelarApuntado();
+      return;
+    }
+    // Segundo toque en la misma casilla: moverse directamente
+    if (seleccion && seleccion.x === x && seleccion.y === y) {
+      const mover = seleccion.info.acciones.find(a => a.accion && a.accion.tipo === 'mover' && a.valida);
+      if (mover) { aplicar(mover.accion); return; }
+    }
+    const info = infoCelda(ui, estado, x, y);
+    seleccion = { x, y, info };
+    if (estado.criaturas.some(k => k.x === x && k.y === y) && jugadorTurno(estado)) {
+      consejo('magia', 'Para atacar, elige un hechizo: cuesta magia. Tus cartas de magia se giran al gastarlas; se endereza una al empezar tu turno y todas al amanecer. Necesitas alcance y línea de visión.');
+    }
+    render();
+  }
+
+  function cancelarApuntado() {
+    apuntando = null;
+    modoPrueba = null;
+    $('apuntando').hidden = true;
+    render();
+  }
+  $('cancelar-apuntado').onclick = cancelarApuntado;
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && (apuntando || modoPrueba)) cancelarApuntado(); });
+
+  function apuntar(titulo, validos) {
+    apuntando = { titulo, validos };
+    seleccion = null;
+    $('apuntando-texto').textContent = titulo;
+    $('apuntando').hidden = false;
+    render();
+  }
+
+  // ---------- Elecciones auxiliares ----------
+  async function elegirObjeto(j, excluir = null) {
+    const cartas = [...j.objetos, ...j.ayudas].filter(k => k !== excluir);
+    if (!cartas.length) { avisar('No tienes objetos que dar', 'error'); return null; }
+    return elegirUno({ titulo: '¿Qué objeto?', opciones: cartas.map(k => ({ valor: k, titulo: cat.magia[estado.cartas[k]].nombre })) });
+  }
+
+  async function elegirAliado(j) {
+    const otros = estado.jugadores.filter(a => a.id !== j.id);
+    if (!otros.length) { avisar('No hay más estudiantes', 'error'); return null; }
+    return elegirUno({ titulo: '¿Para quién?', opciones: otros.map(a => ({ valor: a.id, titulo: `${a.nombre}${a.activo ? '' : ' (fuera hasta el amanecer)'}` })) });
+  }
+
+  async function resolverEleccion(a) {
+    const j = jugadorTurno(estado);
+    if (a.elegir === 'envio') {
+      const excluir = a.base.tipo === 'usar' ? a.base.carta : null;
+      const carta = await elegirObjeto(j, excluir);
+      if (!carta) return;
+      const aliado = await elegirAliado(j);
+      if (!aliado) return;
+      if (a.base.tipo === 'actividad') aplicar({ tipo: 'actividad', carta, a: aliado });
+      else aplicar({ ...a.base, objetivo: { carta, jugador: aliado } });
+    } else if (a.elegir === 'objeto') {
+      const carta = await elegirObjeto(j);
+      if (carta) aplicar({ ...a.base, carta });
+    } else if (a.elegir === 'sector') {
+      const actual = motor.consultas.sectorDe(j.x, j.y);
+      const sectores = j.visitados.filter(n => n !== actual);
+      if (!sectores.length) { avisar('Todavía no has visitado otro sector', 'error'); return; }
+      const sector = await elegirUno({ titulo: 'Traslador: ¿a dónde?', opciones: sectores.map(n => ({ valor: n, titulo: nombreLugar(cat, n) })) });
+      if (sector) aplicar({ ...a.base, objetivo: { sector } });
+    }
+  }
+
+  // Usar o lanzar una carta desde la mochila
+  async function usarCarta(carta) {
+    const modo = modoCarta(estado, carta);
+    const def = cat.magia[estado.cartas[carta]];
+    const j = jugadorTurno(estado);
+    const base = j.hechizos.includes(carta) ? 'lanzar' : 'usar';
+    if (modo === 'apuntar') {
+      const { validos, motivo } = objetivosCarta(ui, estado, carta);
+      if (!validos.length) { avisar(motivo || `No hay ningún objetivo válido para ${def.nombre}`, 'error'); return; }
+      apuntar(`${def.nombre}: toca un objetivo resaltado`, validos);
+    } else if (modo === 'revelio') {
+      const que = await elegirUno({ titulo: 'Revelio', opciones: [{ valor: 'mirar', titulo: '👁️ Mirar dos fichas a la vista (alcance 4)' }, { valor: 'secreto', titulo: '🕯️ Revelar un paso secreto' }] });
+      if (que === 'mirar') aplicar({ tipo: 'lanzar', carta, objetivo: { mirar: true } });
+      if (que === 'secreto') {
+        const { validos, motivo } = objetivosCarta(ui, estado, carta);
+        if (!validos.length) avisar(motivo || 'No hay ningún paso secreto a la vista', 'error');
+        else apuntar('Revelio: toca el muro resaltado', validos);
+      }
+    } else if (modo === 'sector') {
+      resolverEleccion({ elegir: 'sector', base: { tipo: 'usar', carta } });
+    } else if (modo === 'envio') {
+      resolverEleccion({ elegir: 'envio', base: { tipo: 'usar', carta } });
+    } else if (modo === 'directo') {
+      aplicar({ tipo: base, carta });
+    } else if (modo === 'reaccion') {
+      avisar('Protego se usa cuando una criatura te ataca: te lo preguntaremos en ese momento', 'info');
+    } else {
+      avisar(`${def.nombre} funciona sola mientras la lleves`, 'info');
+    }
+  }
+
+  // ---------- Dibujo de la interfaz ----------
+  function render() {
+    if (!estado) return;
+    const a = cat.aventuras[estado.mision.id];
+    $('mision-nombre').textContent = a.nombre;
+    $('mision-objetivo').textContent = a.victoria;
+    $('reloj').textContent = `Día ${estado.dia} · ${ICONO_FASE[estado.fase]} ${cat.config.fases[estado.fase]}`;
+    $('reloj').classList.toggle('noche', estado.fase >= 2);
+    $('btn-prueba').hidden = !estado.prueba;
+    if (tablero) {
+      tablero.actualizar(estado);
+      tablero.capas(capas());
+    }
+    pintarSeleccion();
+    pintarTurno();
+    pintarCajon();
+  }
+
+  function capas() {
+    const clave = (x, y) => cat.mapa.clave(x, y);
+    const c = { revelar };
+    if (apuntando) {
+      c.objetivos = new Set(apuntando.validos.map(v => clave(v.x, v.y)));
+      return c;
+    }
+    if (estado.pendiente && estado.pendiente.tipo === 'mirar') {
+      c.objetivos = new Set(estado.pendiente.candidatos.map(id => { const p = cat.mapa.puntoPorId[id]; return clave(p.x, p.y); }));
+      return c;
+    }
+    if (jugadorTurno(estado) && !estado.pendiente && !estado.resultado) c.alcanzables = motor.consultas.alcanzables(estado);
+    if (seleccion) {
+      c.seleccion = { x: seleccion.x, y: seleccion.y };
+      if (seleccion.info.ruta) {
+        c.ruta = seleccion.info.ruta;
+        const mover = seleccion.info.acciones.find(x => x.accion && x.accion.tipo === 'mover');
+        c.rutaValida = !!(mover && mover.valida);
+        c.coste = mover && mover.coste;
+      }
+      if (seleccion.info.plan) c.planCriatura = seleccion.info.plan;
+    }
+    return c;
+  }
+
+  function pintarSeleccion() {
+    const caja = $('seleccion');
+    if (!seleccion) { caja.hidden = true; return; }
+    const { info } = seleccion;
+    caja.hidden = false;
+    const validas = info.acciones.filter(x => x.valida);
+    const invalidas = info.acciones.filter(x => !x.valida);
+    const motivo = invalidas.find(x => x.principal) || (validas.length ? null : invalidas[0]);
+    caja.replaceChildren(
+      el('div', { clase: 'seleccion-cabecera' },
+        el('h3', { texto: info.titulo }),
+        el('button', { type: 'button', clase: 'cerrar', 'aria-label': 'Cerrar', texto: '✕', alClick: () => { seleccion = null; render(); } })),
+      ...info.lineas.map(l => el('p', { clase: 'linea', texto: l })),
+      validas.length ? el('div', { clase: 'acciones' }, validas.map(x => el('button', {
+        type: 'button', clase: 'boton accion' + (x.principal ? ' principal' : ''), texto: x.etiqueta,
+        alClick: () => (x.accion ? aplicar(x.accion) : resolverEleccion(x))
+      }))) : null,
+      motivo ? el('p', { clase: 'motivo', texto: `${motivo.etiqueta.replace(/ ·.*/, '')}: ${motivo.motivo}` }) : null
+    );
+  }
+
+  function corazones(j) {
+    return el('div', { clase: 'corazones', 'aria-label': `Vida ${j.vida} de ${j.vidaMax}` },
+      Array.from({ length: j.vidaMax }, (_, i) => el('span', { clase: 'corazon' + (i < j.vida ? '' : ' vacio') })));
+  }
+
+  function cartasMagia(j) {
+    return el('div', { clase: 'cartas-magia', 'aria-label': `Magia ${j.magia} de ${j.magiaMax}` },
+      Array.from({ length: j.magiaMax }, (_, i) => el('span', { clase: 'carta-magia' + (i < j.magia ? '' : ' gastada') })));
+  }
+
+  function pintarTurno() {
+    const caja = $('panel-turno');
+    const j = jugadorTurno(estado);
+    if (estado.resultado) {
+      caja.replaceChildren(el('p', { clase: 'panel-estado', texto: estado.resultado.victoria ? '🏆 Partida ganada' : '💀 Partida perdida' }),
+        el('button', { type: 'button', clase: 'boton principal', texto: 'Nueva partida', alClick: () => irPreparacion() }));
+      return;
+    }
+    if (!j) {
+      caja.replaceChildren(el('p', { clase: 'panel-estado', texto: estado.pendiente ? '⏳ Hay una decisión pendiente' : '👹 Actúan las criaturas…' }));
+      return;
+    }
+    const t = estado.turno;
+    caja.replaceChildren(
+      el('div', { clase: 'quien', estilo: { '--c': colorCasa(j.casa) } },
+        el('span', { clase: 'chip-casa' }),
+        el('b', { texto: j.nombre }),
+        el('small', { texto: casas[j.casa] ? casas[j.casa].nombre : '' })),
+      el('div', { clase: 'recursos' }, corazones(j), cartasMagia(j)),
+      el('div', { clase: 'estado-turno' },
+        el('span', { clase: 'pasos', texto: `👣 ${t.movimiento} ${t.movimiento === 1 ? 'paso' : 'pasos'}` }),
+        el('span', { clase: 'interaccion' + (t.interaccion ? '' : ' usada'), texto: t.interaccion ? '✋ Interacción disponible' : '✋ Interacción usada' })),
+      el('div', { clase: 'botones-turno' },
+        el('button', { type: 'button', clase: 'boton', texto: '🎒 Mochila', alClick: () => { pestana = 'mochila'; pintarCajon(); $('cajon').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } }),
+        el('button', { type: 'button', clase: 'boton', texto: '◎ Centrar', alClick: centrarEnTurno }),
+        el('button', { type: 'button', clase: 'boton principal', texto: '⏹ Terminar turno', alClick: terminarTurno }))
+    );
+  }
+
+  async function terminarTurno() {
+    if (!estado.turno) return;
+    if (estado.turno.interaccion && !(await confirmar('¿Terminar el turno?', 'Aún no has usado tu interacción (explorar, actividad, descansar o rastrear).', 'Terminar'))) return;
+    aplicar({ tipo: 'finTurno' });
+  }
+
+  // ---------- Cajón (pestañas) ----------
+  for (const b of document.querySelectorAll('.pestana-cajon')) {
+    b.addEventListener('click', () => { pestana = b.dataset.pestana; pintarCajon(); });
+  }
+
+  function pintarCajon() {
+    for (const b of document.querySelectorAll('.pestana-cajon')) b.setAttribute('aria-selected', String(b.dataset.pestana === pestana));
+    const caja = $('cajon');
+    const contenido = { mochila: cajonMochila, secundaria: cajonSecundaria, mision: cajonMision, equipo: cajonEquipo, registro: cajonRegistro }[pestana]();
+    caja.replaceChildren(...contenido);
+  }
+
+  function filaCarta(carta, botones) {
+    const t = textoCarta(cat, estado.cartas[carta]);
+    return el('div', { clase: 'fila-carta tipo-' + t.tipo },
+      el('div', { clase: 'carta-icono', texto: t.icono }),
+      el('div', { clase: 'carta-texto' }, el('b', { texto: t.nombre }), t.detalle ? el('small', { texto: t.detalle }) : null, el('span', { texto: t.efecto })),
+      botones.length ? el('div', { clase: 'carta-botones' }, botones) : null);
+  }
+
+  function cajonMochila() {
+    const j = jugadorTurno(estado);
+    if (!j) return [el('p', { clase: 'vacio', texto: 'La mochila se muestra durante el turno de cada estudiante.' })];
+    const activo = !estado.pendiente && !estado.resultado;
+    const boton = (texto, accion, clase = '') => el('button', { type: 'button', clase: 'boton pequeno ' + clase, texto, disabled: !activo, alClick: accion });
+    const adyacentes = estado.jugadores.filter(a => a.id !== j.id && a.activo && Math.abs(a.x - j.x) + Math.abs(a.y - j.y) === 1);
+    const seccion = (titulo, cartas, crearBotones) => [
+      el('h4', { texto: `${titulo} (${cartas.length})` }),
+      ...(cartas.length ? cartas.map(k => filaCarta(k, crearBotones(k))) : [el('p', { clase: 'vacio', texto: 'Nada todavía' })])
+    ];
+    const botonesObjeto = k => {
+      const modo = modoCarta(estado, k);
+      const lista = [];
+      if (modo !== 'pasivo') lista.push(boton('Usar', () => usarCarta(k), 'principal'));
+      if (adyacentes.length) lista.push(boton('Dar', async () => {
+        const a = adyacentes.length === 1 ? adyacentes[0].id : await elegirUno({ titulo: '¿A quién?', opciones: adyacentes.map(x => ({ valor: x.id, titulo: x.nombre })) });
+        if (a) aplicar({ tipo: 'entregar', carta: k, a });
+      }));
+      lista.push(boton('Tirar', async () => { if (await confirmar('Descartar', `¿Tirar ${cat.magia[estado.cartas[k]].nombre}? Va al descarte.`, 'Tirar')) aplicar({ tipo: 'descartarPropio', carta: k }); }));
+      return lista;
+    };
+    return [
+      el('p', { clase: 'mochila-de', texto: `Mochila de ${j.nombre}` }),
+      ...seccion('Hechizos', j.hechizos, k => (['reaccion', 'pasivo'].includes(modoCarta(estado, k)) ? [] : [boton('Lanzar', () => usarCarta(k), 'principal')])),
+      ...seccion(`Objetos · máx. ${cat.config.objetos}`, j.objetos, botonesObjeto),
+      ...seccion(`Ayudas · máx. ${cat.config.ayudas}`, j.ayudas, botonesObjeto),
+      ...seccion('Mejoras', j.mejoras, () => [])
+    ];
+  }
+
+  function progresoSecundaria() {
+    const p = estado.secundaria.progreso;
+    const meta = SECUNDARIAS[estado.secundaria.id].meta;
+    if (p.vistos) return `Progreso: ${p.vistos.length}${meta ? ' de ' + meta : ''}`;
+    if (p.n !== undefined) return `Progreso: ${p.n}${meta ? ' de ' + meta : ''}`;
+    if (p.a !== undefined) return `Progreso: ${[p.a, p.b].filter(Boolean).length} de 2`;
+    if (p.bosque !== undefined) return p.bosque ? 'Ya habéis entrado en el bosque: ahora al lago' : 'Primero el bosque';
+    return '';
+  }
+
+  function cajonSecundaria() {
+    if (!estado.secundaria) return [el('p', { clase: 'vacio', texto: 'No quedan más secundarias.' })];
+    const s = cat.secundarias[estado.secundaria.id];
+    return [
+      el('h4', { texto: '📜 ' + s.nombre }),
+      el('p', { texto: s.objetivo }),
+      el('p', {}, el('b', { texto: 'Premio: ' }), { Carta: '1 carta mágica', Doble: '2 cartas mágicas', Vida: '2 corazones', Magia: '2 de magia', Vista: 'mirar 2 fichas' }[s.premio]),
+      el('p', { clase: 'progreso', texto: progresoSecundaria() }),
+      el('p', { clase: 'nota', texto: `Es de todo el equipo y cobra quien hace la última acción. Al amanecer podéis cambiarla. Completadas: ${estado.secundariasHechas.length}.` })
+    ];
+  }
+
+  function cajonMision() {
+    const a = cat.aventuras[estado.mision.id];
+    const nodos = [
+      el('h4', { texto: a.nombre }),
+      el('p', { clase: 'lema', texto: `«${a.historia}»` }),
+      el('p', {}, el('b', { texto: '🏆 ' }), a.victoria),
+      el('p', {}, el('b', { texto: '💀 ' }), a.derrota),
+      el('ul', { clase: 'info-mision' }, motor.consultas.infoMision(estado).map(t => el('li', { texto: t })))
+    ];
+    nodos.push(el('h4', { texto: '⏳ Efectos activos' }));
+    if (estado.efectos.length) {
+      nodos.push(el('ul', {}, estado.efectos.map(e => {
+        const ev = cat.eventos[e.id];
+        const quedan = e.vence - estado.ronda + 1;
+        return el('li', {}, el('b', { texto: ev.nombre + ': ' }), `${ev.efecto} (${quedan === 1 ? 'termina esta ronda' : 'quedan ' + quedan + ' rondas'})`);
+      })));
+    } else nodos.push(el('p', { clase: 'vacio', texto: 'Ninguno' }));
+    if (estado.eventosConocidos > 0) {
+      nodos.push(el('h4', { texto: '🔭 Próximos acontecimientos' }),
+        el('ol', {}, estado.mazoEventos.slice(0, estado.eventosConocidos).map(id => el('li', { texto: cat.eventos[id].nombre + ' — ' + cat.eventos[id].efecto }))));
+    }
+    if (estado.conocidas.magiaArriba.length) {
+      nodos.push(el('p', {}, el('b', { texto: '🔮 Carta de arriba: ' }), cat.magia[estado.cartas[estado.conocidas.magiaArriba[0]]].nombre));
+    }
+    nodos.push(el('p', { clase: 'nota', texto: `Mazo mágico: ${estado.mazoMagia.length} · descarte: ${estado.descarteMagia.length} · criaturas en el mazo: ${estado.mazoCriaturas.length}` }));
+    if (estado.prueba && revelar) {
+      const m = estado.mision;
+      const secretos = [];
+      if (m.id === 'AVE01') secretos.push(`Dragón en la posición ${m.posicion} del mazo de criaturas (${estado.mazoCriaturas.indexOf('KD') + 1 || 'fuera'})`);
+      if (m.id === 'AVE04') m.grupos.forEach(g => secretos.push(`Fragmento: ${describirPunto(cat, g.fragmento)}${g.encontrado ? ' (encontrado)' : ''}`));
+      secretos.push('Próximos acontecimientos: ' + estado.mazoEventos.slice(0, 3).map(id => cat.eventos[id].nombre).join(', '));
+      secretos.push('Próximas cartas: ' + estado.mazoMagia.slice(0, 3).map(k => cat.magia[estado.cartas[k]].nombre).join(', '));
+      nodos.push(el('h4', { texto: '🧪 Secretos (modo de prueba)' }), el('ul', {}, secretos.map(t => el('li', { texto: t }))));
+    }
+    return nodos;
+  }
+
+  function cajonEquipo() {
+    return estado.jugadores.map(j => el('button', {
+      type: 'button', clase: 'fila-estudiante' + (j.activo ? '' : ' fuera'), estilo: { '--c': colorCasa(j.casa) },
+      alClick: () => { if (j.activo) tablero.centrarEn(j.x, j.y); }
+    },
+    el('span', { clase: 'chip-casa' }),
+    el('span', { clase: 'fila-estudiante-texto' },
+      el('b', { texto: j.nombre + (estado.turno && estado.turno.jugador === j.id ? ' · su turno' : '') }),
+      el('small', { texto: j.activo ? `${nombreLugar(cat, motor.consultas.sectorDe(j.x, j.y))} · ❤️ ${j.vida}/${j.vidaMax} · ✨ ${j.magia}/${j.magiaMax}` : '☠️ Fuera hasta el amanecer' }),
+      el('small', { texto: `⚡ ${j.hechizos.length} hechizos · 🎒 ${j.objetos.length} · 🤝 ${j.ayudas.length} · ✨ ${j.mejoras.length} mejoras` }))));
+  }
+
+  function cajonRegistro() {
+    const ultimas = estado.registro.slice(-150).reverse();
+    return [
+      el('div', { clase: 'registro-botones' }, el('button', { type: 'button', clase: 'boton pequeno', texto: '⬇️ Exportar registro', alClick: exportarRegistro })),
+      el('ol', { clase: 'registro', reversed: true }, ultimas.map(r => el('li', { clase: 'reg-' + r.tipo }, el('small', { texto: `D${r.dia} ${ICONO_FASE[r.fase]} ` }), r.texto)))
+    ];
+  }
+
+  function exportarRegistro() {
+    const lineas = estado.registro.map(r => `Día ${r.dia} · ${cat.config.fases[r.fase]} · ${r.texto}`);
+    guardado.exportarTexto(lineas.join('\n'), `wizzwars-registro-${estado.semilla}.txt`);
+  }
+
+  // ---------- Menú ----------
+  $('btn-menu').onclick = async () => {
+    const valor = await elegirUno({
+      titulo: 'Menú',
+      opciones: [
+        { valor: 'guardar', titulo: '💾 Guardar en una ranura' },
+        { valor: 'cargar', titulo: '📂 Cargar partida' },
+        { valor: 'exportar', titulo: '⬇️ Exportar partida (archivo)' },
+        { valor: 'importar', titulo: '⬆️ Importar partida (archivo)' },
+        { valor: 'registro', titulo: '📜 Exportar registro' },
+        { valor: 'reglas', titulo: '📖 Cómo se juega' },
+        { valor: 'salir', titulo: '🏠 Volver a la portada' }
+      ]
+    });
+    if (valor === 'guardar') dialogoGuardar();
+    if (valor === 'cargar') dialogoCargar();
+    if (valor === 'exportar') guardado.exportar(estado);
+    if (valor === 'importar') $('archivo').click();
+    if (valor === 'registro') exportarRegistro();
+    if (valor === 'reglas') dialogoReglas();
+    if (valor === 'salir') irPortada();
+  };
+  $('btn-mision').onclick = () => { pestana = 'mision'; pintarCajon(); $('cajon').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
+  $('zoom-mas').onclick = () => tablero && tablero.zoom(1.25);
+  $('zoom-menos').onclick = () => tablero && tablero.zoom(0.8);
+  $('ver-todo').onclick = () => tablero && tablero.verTodo();
+  $('centrar').onclick = () => centrarEnTurno();
+
+  function resumen(s) {
+    return `${cat.aventuras[s.mision.id].nombre} · Día ${s.dia} ${cat.config.fases[s.fase]} · ${s.jugadores.map(j => j.nombre).join(', ')}`;
+  }
+
+  async function dialogoGuardar() {
+    const ranuras = guardado.leerRanuras(motor);
+    const n = await elegirUno({
+      titulo: '💾 Guardar en una ranura',
+      explicacion: 'La partida ya se guarda sola tras cada acción. Las ranuras sirven para conservar copias.',
+      opciones: ranuras.map(r => ({ valor: r.n, titulo: `Ranura ${r.n}: ${r.guardado ? r.guardado.resumen + ' (se sustituirá)' : 'vacía'}` }))
+    });
+    if (!n) return;
+    if (guardado.guardarRanura(n, estado, resumen(estado))) avisar(`Guardada en la ranura ${n}`, 'exito');
+    else avisar('No se pudo guardar (almacenamiento lleno o bloqueado)', 'error');
+  }
+
+  async function dialogoCargar() {
+    const auto = guardado.leerAuto(motor);
+    const ranuras = guardado.leerRanuras(motor);
+    const opciones = [
+      ...(auto ? [{ valor: 'auto', titulo: `⏱️ Última partida: ${resumen(auto.estado)}` }] : []),
+      ...ranuras.map(r => ({ valor: r.n, titulo: `Ranura ${r.n}: ${r.guardado ? r.guardado.resumen : 'vacía'}`, desactivado: !r.guardado })),
+      { valor: 'archivo', titulo: '⬆️ Desde un archivo…' }
+    ];
+    const v = await elegirUno({ titulo: '📂 Cargar partida', opciones });
+    if (!v) return;
+    if (v === 'archivo') { $('archivo').click(); return; }
+    const s = v === 'auto' ? auto.estado : ranuras[v - 1].guardado.estado;
+    if (estado && !estado.resultado && v !== 'auto' && !(await confirmar('Cargar partida', 'La partida actual se sustituirá por la guardada en la ranura.', 'Cargar'))) return;
+    cargarEstado(s);
+  }
+
+  $('archivo').addEventListener('change', async e => {
+    const archivo = e.target.files[0];
+    e.target.value = '';
+    if (!archivo) return;
+    const r = await guardado.importar(archivo, motor);
+    if (r.errores) {
+      await preguntar({ titulo: 'No se pudo importar', cuerpo: [el('p', { texto: 'No se ha cambiado nada. Problemas encontrados:' }), el('ul', {}, r.errores.slice(0, 6).map(t => el('li', { texto: t })))] });
+      return;
+    }
+    if (estado && !estado.resultado && !(await confirmar('Importar partida', 'La partida actual se sustituirá por la del archivo.', 'Importar'))) return;
+    cargarEstado(r.estado);
+    avisar('Partida importada', 'exito');
+  });
+
+  function dialogoReglas() {
+    const seccion = (titulo, puntos) => [el('h3', { texto: titulo }), el('ul', {}, puntos.map(t => el('li', { texto: t })))];
+    preguntar({
+      titulo: '📖 Cómo se juega',
+      clase: 'dialogo-reglas',
+      cuerpo: [
+        el('p', { texto: 'Cooperativo de 1 a 6 estudiantes. Una aventura al azar: se gana al resolverla.' }),
+        ...seccion('El día', ['Cuatro rondas: mañana, tarde, noche y medianoche.', 'En cada ronda actúa cada estudiante una vez y después las criaturas.', 'Hay un acontecimiento al amanecer y otro al anochecer.', 'Al amanecer se recupera toda la magia; la vida no se recupera sola.']),
+        ...seccion('Tu turno', [
+          'Se endereza una carta de magia y tiras 1D6 + 3 pasos. Muévete en horizontal o vertical, antes y después de otras acciones.',
+          'Puedes atravesar compañeros, nunca criaturas, y debes terminar en una casilla libre.',
+          'Una interacción: explorar un mueble que comparta lado contigo, usar la actividad de un sector (desde su centro o a su lado, una vez al día), descansar (+2 vida o +2 magia) o rastrear un punto agotado.',
+          'Gratis: lanzar hechizos pagando magia, usar objetos, abrir cerraduras, dar objetos a quien esté a tu lado y tirar cartas.'
+        ]),
+        ...seccion('Combate', ['Los hechizos necesitan alcance (se cuentan las casillas en horizontal y en vertical, sin diagonales) y línea de visión.', 'Muros, muebles y puertas cerradas tapan la vista; las figuras no.', 'Protego es una reacción: se usa cuando una criatura te ataca, fuera de tu turno.', 'A cero de vida sales del tablero hasta el siguiente amanecer, cuando vuelves a la enfermería con toda la vida. Conservas tus cartas.']),
+        ...seccion('Criaturas', ['👁️ Vista: te detectan si te ven y estás dentro de su radio.', '🐾 Persecución: detectan a todo el mundo.', 'Van a por quien tenga el camino más corto y atacan si llegan.']),
+        ...seccion('Tablero', ['✨ Brillo dorado: ficha por explorar.', '🔢 Número: ficha conocida (cartas que da).', '✖️ Agotado.', '🔒 Cerrado con candado.', 'El emoji del centro de cada sector indica su actividad.'])
+      ],
+      botones: [{ texto: 'Cerrar', valor: true, clase: 'principal' }]
+    });
+  }
+
+  // ---------- Herramientas de prueba ----------
+  $('btn-prueba').onclick = async () => {
+    if (!estado.prueba) return;
+    const j = jugadorTurno(estado);
+    const v = await elegirUno({
+      titulo: '🧪 Modo de prueba',
+      explicacion: `Semilla: ${estado.semilla}`,
+      opciones: [
+        { valor: 'revelar', titulo: revelar ? '🙈 Ocultar secretos' : '👁️ Revelar fichas y secretos' },
+        { valor: 'deshacer', titulo: `↩️ Deshacer última acción (${historial.length})`, desactivado: !historial.length },
+        { valor: 'dados', titulo: '🎲 Forzar próximos dados' },
+        { valor: 'carta', titulo: '🃏 Dar una carta al estudiante en turno', desactivado: !j },
+        { valor: 'evento', titulo: '📯 Forzar un acontecimiento ahora' },
+        { valor: 'recursos', titulo: '❤️ Ajustar vida y magia', desactivado: !j },
+        { valor: 'pasos', titulo: '👣 Ajustar pasos e interacción', desactivado: !j },
+        { valor: 'colocar', titulo: '📍 Colocar al estudiante en turno', desactivado: !j },
+        { valor: 'criatura', titulo: '👹 Poner una criatura' },
+        { valor: 'ronda', titulo: '⏭️ Pasar a la siguiente ronda (sin criaturas)' },
+        { valor: 'registro', titulo: '📜 Exportar registro' }
+      ]
+    });
+    if (v === 'revelar') { revelar = !revelar; render(); }
+    if (v === 'deshacer') {
+      estado = historial.pop();
+      seleccion = null;
+      apuntando = null;
+      turnoMostrado = estado.turno ? estado.ronda + '-' + estado.turno.jugador : null;
+      guardado.guardarAuto(estado);
+      render();
+      despues();
+    }
+    if (v === 'dados') {
+      const entrada = el('input', { type: 'text', placeholder: 'Ej.: 4, 6, 1', inputmode: 'numeric' });
+      const ok = await preguntar({ titulo: '🎲 Próximos dados', cuerpo: [el('p', { texto: 'Valores del 1 al 6 separados por comas. Se usan en orden en las próximas tiradas.' }), entrada], botones: [{ texto: 'Cancelar', valor: false }, { texto: 'Forzar', valor: true, clase: 'principal' }] });
+      if (ok) aplicar({ tipo: 'prueba', op: 'dados', valores: entrada.value.split(/[,\s]+/).filter(Boolean).map(Number) });
+    }
+    if (v === 'carta') {
+      const tipo = await elegirUno({ titulo: 'Dar carta', opciones: cat.listaMagia.filter(d => d.tipo !== 'inicial').map(d => ({ valor: d.id, titulo: `${d.nombre} (${d.tipo})` })) });
+      if (tipo) aplicar({ tipo: 'prueba', op: 'carta', jugador: j.id, tipoCarta: tipo });
+    }
+    if (v === 'evento') {
+      const ev = await elegirUno({ titulo: 'Forzar acontecimiento', opciones: cat.listaEventos.map(e => ({ valor: e.id, titulo: e.nombre })) });
+      if (ev) aplicar({ tipo: 'prueba', op: 'evento', evento: ev });
+    }
+    if (v === 'recursos') {
+      const campo = (etiqueta, valor) => { const i = el('input', { type: 'number', min: 0, max: 20, value: valor }); return [i, el('label', { clase: 'campo' }, etiqueta, i)]; };
+      const [vida, lv] = campo('Vida', j.vida), [vmax, lvm] = campo('Vida máxima', j.vidaMax), [magia, lm] = campo('Magia', j.magia), [mmax, lmm] = campo('Magia máxima', j.magiaMax);
+      const ok = await preguntar({ titulo: `❤️ ${j.nombre}`, cuerpo: [lvm, lv, lmm, lm], botones: [{ texto: 'Cancelar', valor: false }, { texto: 'Aplicar', valor: true, clase: 'principal' }] });
+      if (ok) aplicar({ tipo: 'prueba', op: 'recursos', jugador: j.id, vidaMax: +vmax.value, vida: +vida.value, magiaMax: +mmax.value, magia: +magia.value });
+    }
+    if (v === 'pasos') {
+      const pasos = el('input', { type: 'number', min: 0, max: 30, value: estado.turno.movimiento });
+      const inter = el('input', { type: 'checkbox', checked: estado.turno.interaccion });
+      const ok = await preguntar({ titulo: '👣 Pasos e interacción', cuerpo: [el('label', { clase: 'campo' }, 'Pasos', pasos), el('label', { clase: 'campo' }, 'Interacción disponible', inter)], botones: [{ texto: 'Cancelar', valor: false }, { texto: 'Aplicar', valor: true, clase: 'principal' }] });
+      if (ok) aplicar({ tipo: 'prueba', op: 'movimiento', valor: +pasos.value, interaccion: inter.checked });
+    }
+    if (v === 'colocar') {
+      modoPrueba = { op: 'colocar', jugador: j.id };
+      $('apuntando-texto').textContent = `Toca la casilla donde poner a ${j.nombre}`;
+      $('apuntando').hidden = false;
+    }
+    if (v === 'criatura') {
+      const tipo = await elegirUno({ titulo: 'Poner criatura', opciones: cat.listaCriaturas.map(d => ({ valor: d.id, titulo: d.nombre })) });
+      if (tipo) {
+        modoPrueba = { op: 'criatura', tipoCriatura: tipo };
+        $('apuntando-texto').textContent = 'Toca la casilla donde ponerla';
+        $('apuntando').hidden = false;
+      }
+    }
+    if (v === 'ronda') aplicar({ tipo: 'prueba', op: 'pasarRonda' });
+    if (v === 'registro') exportarRegistro();
+  };
+
+  // ---------- Arranque ----------
+  irPortada();
+}

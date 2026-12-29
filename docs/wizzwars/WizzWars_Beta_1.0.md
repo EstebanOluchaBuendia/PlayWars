@@ -1,8 +1,8 @@
-# PlayAdventure · Hogwarts
+# WizzWars
 
 Documento de diseño para el prototipo web familiar · Beta 1.0
 
-## 1. Una partida en Hogwarts
+## 1. Una partida en WizzWars
 
 **Beta 1.0 · Cooperativo local · 1 a 6 personas · A partir de 8 años**  
 Una misión principal aleatoria entre cuatro. Se gana al resolverla. La dificultad y el plazo pertenecen a la aventura. Sin campaña, monedas, selector de dificultad ni progreso entre partidas. La carta que nunca llegó queda fuera de esta versión.

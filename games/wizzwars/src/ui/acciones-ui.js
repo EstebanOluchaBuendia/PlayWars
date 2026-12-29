@@ -1,0 +1,225 @@
+// Qué se ve y qué se puede hacer al tocar una casilla. Cada acción se valida con el motor
+// (sin aplicarla) para mostrar solo lo posible o el motivo por el que no lo es.
+
+export const ICONO_TIPO = { inicial: '⚡', hechizo: '⚡', especial: '🌟', consumible: '🧪', equipo: '🛡️', ayuda: '🤝', mejora: '✨' };
+export const ICONO_FASE = ['🌅', '☀️', '🌙', '🌑'];
+const OFENSIVOS = ['MAG01', 'MAG03', 'MAG07', 'MAG08', 'MAG09', 'MAG10'];
+const CAMBIOS_SELF = ['MAG14', 'MAG21', 'MAG23', 'MAG24', 'MAG25'];
+
+export const jugadorTurno = s => (s.turno ? s.jugadores.find(j => j.id === s.turno.jugador) : null);
+
+export function nombreLugar(cat, sector) {
+  return sector ? cat.lugarPorSector[sector].lugar : 'Pasillo';
+}
+
+export function textoCarta(cat, tipo) {
+  const d = cat.magia[tipo];
+  const partes = [];
+  if (d.coste) partes.push(`${d.coste}✨`);
+  if (d.alcance !== 0 && d.alcance !== '0') partes.push(d.alcance === 'global' ? 'alcance global' : `alcance ${d.alcance}`);
+  return { nombre: d.nombre, tipo: d.tipo, icono: ICONO_TIPO[d.tipo] || '•', detalle: partes.join(' · '), efecto: d.efecto };
+}
+
+export function describirPunto(cat, id) {
+  const p = cat.mapa.puntoPorId[id];
+  const exterior = p.sala <= 8;
+  const nombre = { 'estantería': exterior ? 'tronco' : 'estantería', armario: exterior ? 'roca' : 'armario', cofre: exterior ? 'escondite' : 'cofre', 'cofre cerrado': exterior ? 'escondite cerrado' : 'cofre cerrado' }[p.tipo];
+  return `${nombre} de ${nombreLugar(cat, p.sala)}`;
+}
+
+// Primera copia de cada tipo de carta en una lista
+function porTipo(s, lista) {
+  const vistos = new Map();
+  for (const k of lista) if (!vistos.has(s.cartas[k])) vistos.set(s.cartas[k], k);
+  return [...vistos.entries()].map(([tipo, carta]) => ({ tipo, carta }));
+}
+
+function coste(cat, s, j, tipo) {
+  const base = cat.magia[tipo].coste;
+  const eco = s.efectos.find(e => e.id === 'EVE27');
+  return eco && !eco.datos.usados.includes(j.id) ? Math.max(1, base - 1) : base;
+}
+
+export function infoCelda(ui, s, x, y) {
+  const { cat, motor } = ui;
+  const q = motor.consultas;
+  const j = jugadorTurno(s);
+  const enTurno = !!j && !s.pendiente && !s.resultado;
+  const t = cat.mapa.filas[y][x];
+  const sector = q.sectorDe(x, y);
+  const lineas = [];
+  const acciones = [];
+  let titulo = nombreLugar(cat, sector);
+  let plan = null;
+  let ruta = null;
+
+  const anadir = (etiqueta, accion, extra = {}) => acciones.push({ etiqueta, accion, ...extra });
+
+  const estudiante = s.jugadores.find(a => a.activo && a.x === x && a.y === y);
+  const criatura = s.criaturas.find(k => k.x === x && k.y === y);
+  const punto = cat.mapa.puntoPorCelda.get(cat.mapa.clave(x, y));
+  const iPaso = cat.mapa.pasoPorCelda.get(cat.mapa.clave(x, y));
+  const iCentro = cat.mapa.centros.findIndex(([cx, cy]) => cx === x && cy === y);
+
+  // ---------- Qué hay ----------
+  if (estudiante) {
+    titulo = `${estudiante.nombre}${estudiante.id === (j && j.id) ? ' (su turno)' : ''}`;
+    lineas.push(`❤️ ${estudiante.vida}/${estudiante.vidaMax} · ✨ ${estudiante.magia}/${estudiante.magiaMax} · 🎒 ${estudiante.objetos.length}/${cat.config.objetos} · 🤝 ${estudiante.ayudas.length}/${cat.config.ayudas}`);
+  }
+  if (criatura) {
+    const d = cat.criaturas[criatura.tipo];
+    titulo = d.nombre + (criatura.marca === 'invasion' ? ' de la invasión' : criatura.marca === 'oleada' ? ' de la oleada' : '');
+    lineas.push(`❤️ ${criatura.vida}/${d.vida} · ⚔️ ${d.ataque} daño · 🎯 alcance ${q.alcanceAtaque(s, criatura.id)} · 👣 ${d.pasos} pasos · 🃏 botín ${d['botín']}`);
+    lineas.push(d.conducta === 'perseguir' ? '🐾 Persigue: detecta a todo el mundo' : `👁️ Vista: detecta a ${d.radio} pasos si te ve`);
+    if (d.rasgo !== 'Ninguno') lineas.push('⭐ ' + d.rasgo);
+    if (criatura.marca === 'invasion') lineas.push('🏰 Marcha hacia la entrada más cercana del castillo (3 pasos)');
+    if (criatura.pierde) lineas.push('😴 Perderá su próxima activación');
+    const p = q.planCriatura(s, criatura.id);
+    if (p && !p.espera) {
+      plan = [{ x, y }, ...p.ruta];
+      const obj = p.objetivo && s.jugadores.find(a => a.id === p.objetivo);
+      lineas.push(p.marcha ? `➡️ Avanzará ${p.ruta.length} pasos hacia el castillo` : `➡️ Irá a por ${obj.nombre}${p.ataca ? ' y atacará' : ''}`);
+    } else if (p) lineas.push(`💤 ${p.motivo}: esperará`);
+  }
+  if (punto) {
+    const e = s.puntos[punto];
+    titulo = describirPunto(cat, punto);
+    if (e.cerrado) lineas.push('🔒 Cerrado: ábrelo con una llave, la llave maestra o Alohomora');
+    if (!e.ficha) lineas.push(s.rastreosHoy.includes(punto) ? '✖️ Agotado · ya rastreado hoy' : '✖️ Agotado · se puede rastrear (atrae una criatura)');
+    else if (e.conocida) lineas.push(`👁️ Ficha conocida: ${['vacía', 'una carta', 'dos cartas', 'tres cartas'][s.fichas[e.ficha]]}`);
+    else lineas.push('✨ Ficha oculta: explórala desde una casilla que comparta lado');
+    if (q.candidatoMision(s, punto)) lineas.push('🌙 Aquí podría estar un fragmento del espejo');
+  }
+  if (iPaso !== undefined) {
+    const p = cat.mapa.pasos[iPaso];
+    const e = s.pasos[iPaso];
+    const abierto = q.pasoAbierto(s, iPaso);
+    titulo = { camino: 'Paso', abierta: 'Puerta', cerrada: 'Cerradura', secreta: e.revelado ? 'Paso secreto' : 'Muro', agrietado: 'Muro agrietado', nocturna: 'Puerta nocturna' }[p.tipo];
+    if (p.tipo === 'cerrada') lineas.push(abierto ? '🔓 Abierta para siempre' : '🔒 Cerrada: llave, llave maestra o Alohomora');
+    if (p.tipo === 'agrietado') lineas.push(abierto ? '💥 Derribado' : '🧱 Solo Bombarda lo abre (hay un rodeo)');
+    if (p.tipo === 'nocturna') lineas.push(abierto ? '🌙 Abierta (noche y medianoche)' : '🌙 Solo se abre en noche y medianoche');
+    if (p.tipo === 'secreta' && e.revelado) lineas.push('🕯️ Revelado');
+    if (e.maldito) lineas.push('🕯️ Borrado por la maldición hasta el amanecer');
+    if (p.y === 16) lineas.push('🏰 Entrada al castillo');
+  }
+  if (iCentro >= 0) {
+    const lugar = cat.lugarPorSector[iCentro + 1];
+    titulo = lugar.lugar;
+    lineas.push('🏛️ ' + lugar.actividad);
+    if (j && (s.actividadesHoy[j.id] || []).includes(iCentro + 1)) lineas.push(`Ya la ha usado ${j.nombre} hoy`);
+  }
+  if (!estudiante && !criatura && !punto && iPaso === undefined && iCentro < 0 && t === '#') lineas.push(y <= 16 && y !== 16 ? 'Seto' : 'Muro');
+
+  if (!enTurno) return { titulo, lineas, acciones, plan };
+
+  // ---------- Qué puede hacer quien tiene el turno ----------
+  const hechizos = porTipo(s, j.hechizos);
+  const objetos = porTipo(s, [...j.objetos, ...j.ayudas]);
+  const lanzarSi = (tipos, objetivo) => {
+    for (const h of hechizos) if (tipos.includes(h.tipo)) {
+      anadir(`${ICONO_TIPO[cat.magia[h.tipo].tipo]} ${cat.magia[h.tipo].nombre} · ${coste(cat, s, j, h.tipo)}✨`, { tipo: 'lanzar', carta: h.carta, objetivo });
+    }
+  };
+  const usarSi = (tipos, objetivo) => {
+    for (const o of objetos) if (tipos.includes(o.tipo)) anadir(`🎒 ${cat.magia[o.tipo].nombre}`, { tipo: 'usar', carta: o.carta, objetivo });
+  };
+
+  // Mover
+  const libre = !estudiante && !criatura && (t === '.' || t === 'D');
+  if (libre) {
+    const r = q.ruta(s, x, y);
+    if (r.ruta) ruta = [{ x: j.x, y: j.y }, ...r.ruta];
+    anadir(r.coste !== undefined ? `👣 Mover aquí · ${r.coste} ${r.coste === 1 ? 'paso' : 'pasos'}` : '👣 Mover aquí', { tipo: 'mover', x, y }, { principal: true, coste: r.coste });
+  }
+  if (criatura) lanzarSi(OFENSIVOS, { criatura: criatura.id });
+  if (punto) {
+    anadir('🔍 Explorar', { tipo: 'explorar', punto }, { principal: true });
+    if (s.puntos[punto].cerrado) {
+      usarSi(['MAG11', 'MAG19'], { punto });
+      lanzarSi(['MAG02'], { punto });
+    }
+    lanzarSi(['MAG05'], { punto });
+    if (!s.puntos[punto].ficha) anadir('🐾 Rastrear', { tipo: 'rastrear', punto });
+  }
+  if (iPaso !== undefined) {
+    const p = cat.mapa.pasos[iPaso];
+    if (p.tipo === 'cerrada') { usarSi(['MAG11', 'MAG19'], { x, y }); lanzarSi(['MAG02'], { x, y }); }
+    if (p.tipo === 'secreta' && !s.pasos[iPaso].revelado) {
+      anadir('🕯️ Buscar el paso secreto (interacción)', { tipo: 'revelarPaso', x, y });
+      lanzarSi(['MAG06'], { x, y });
+    }
+    if (p.tipo === 'agrietado') lanzarSi(['MAG08'], { x, y });
+  }
+  const sectorActividad = q.sectorDeActividad(j.x, j.y);
+  if (iCentro >= 0 || estudiante === j) {
+    const objetivoSector = iCentro >= 0 ? iCentro + 1 : sectorActividad;
+    if (objetivoSector && objetivoSector === sectorActividad) {
+      const lugar = cat.lugarPorSector[objetivoSector];
+      if (lugar.id === 'LUG08') acciones.push({ etiqueta: `🏛️ ${lugar.lugar}: enviar un objeto`, elegir: 'envio', base: { tipo: 'actividad' }, principal: true });
+      else anadir(`🏛️ ${lugar.lugar}`, { tipo: 'actividad' }, { principal: true });
+      if (s.mision.id === 'AVE04' && objetivoSector === cat.config.torre) anadir('🪞 Restaurar el espejo', { tipo: 'restaurar' }, { principal: true });
+    }
+  }
+  if (estudiante === j) {
+    anadir('😌 Descansar: +2 ❤️', { tipo: 'descansar', recurso: 'vida' });
+    anadir('😌 Descansar: +2 ✨', { tipo: 'descansar', recurso: 'magia' });
+    usarSi(CAMBIOS_SELF, undefined);
+    usarSi(['MAG12', 'MAG13'], { jugador: j.id });
+    lanzarSi(['MAG06'], { mirar: true });
+    for (const o of objetos) {
+      if (o.tipo === 'MAG15') acciones.push({ etiqueta: '🎒 Traslador', elegir: 'sector', base: { tipo: 'usar', carta: o.carta } });
+      if (o.tipo === 'MAG22') acciones.push({ etiqueta: '🎒 Lechuza', elegir: 'envio', base: { tipo: 'usar', carta: o.carta }, enObjetivo: true });
+    }
+  } else if (estudiante) {
+    usarSi(['MAG12', 'MAG13'], { jugador: estudiante.id });
+    if (j.objetos.length + j.ayudas.length) acciones.push({ etiqueta: `🎁 Dar un objeto a ${estudiante.nombre}`, elegir: 'objeto', base: { tipo: 'entregar', a: estudiante.id } });
+  }
+
+  // Validar cada acción con el motor
+  for (const a of acciones) {
+    if (a.accion) {
+      const r = motor.probar(s, a.accion);
+      a.valida = r.valida;
+      a.motivo = r.motivo;
+    } else {
+      a.valida = true;
+    }
+  }
+  return { titulo, lineas, acciones, plan, ruta };
+}
+
+// Objetivos posibles para una carta elegida desde la mochila (modo «apuntar»)
+export function objetivosCarta(ui, s, carta) {
+  const { cat, motor } = ui;
+  const tipo = s.cartas[carta];
+  const j = jugadorTurno(s);
+  const esHechizo = j.hechizos.includes(carta);
+  const base = { tipo: esHechizo ? 'lanzar' : 'usar', carta };
+  const candidatos = [];
+  const anadir = (x, y, objetivo) => candidatos.push({ x, y, accion: { ...base, objetivo } });
+  if (OFENSIVOS.includes(tipo)) for (const k of s.criaturas) anadir(k.x, k.y, { criatura: k.id });
+  if (tipo === 'MAG08') cat.mapa.pasos.forEach((p, i) => { if (p.tipo === 'agrietado') anadir(p.x, p.y, { x: p.x, y: p.y }); });
+  if (['MAG02', 'MAG11', 'MAG19'].includes(tipo)) {
+    cat.mapa.pasos.forEach(p => { if (p.tipo === 'cerrada') anadir(p.x, p.y, { x: p.x, y: p.y }); });
+    for (const p of cat.mapa.puntos) if (s.puntos[p.id].cerrado) anadir(p.x, p.y, { punto: p.id });
+  }
+  if (tipo === 'MAG05') for (const p of cat.mapa.puntos) anadir(p.x, p.y, { punto: p.id });
+  if (tipo === 'MAG06') cat.mapa.pasos.forEach(p => { if (p.tipo === 'secreta') anadir(p.x, p.y, { x: p.x, y: p.y }); });
+  if (['MAG12', 'MAG13'].includes(tipo)) for (const a of s.jugadores) if (a.activo) anadir(a.x, a.y, { jugador: a.id });
+  const validos = candidatos.filter(c => motor.probar(s, c.accion).valida);
+  const motivo = !validos.length && candidatos.length ? motor.probar(s, candidatos[0].accion).motivo : null;
+  return { validos, motivo };
+}
+
+// Cómo se usa una carta desde la mochila
+export function modoCarta(s, carta) {
+  const tipo = s.cartas[carta];
+  if (['MAG01', 'MAG03', 'MAG07', 'MAG09', 'MAG10', 'MAG02', 'MAG11', 'MAG19', 'MAG05', 'MAG12', 'MAG13'].includes(tipo)) return 'apuntar';
+  if (tipo === 'MAG08') return 'apuntar';
+  if (tipo === 'MAG06') return 'revelio';
+  if (tipo === 'MAG15') return 'sector';
+  if (tipo === 'MAG22') return 'envio';
+  if (CAMBIOS_SELF.includes(tipo)) return 'directo';
+  if (tipo === 'MAG04') return 'reaccion';
+  return 'pasivo';
+}
